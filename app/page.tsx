@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExpenseTable } from "@/components/ExpenseTable";
 import { LeaveTrackerCard } from "@/components/LeaveTrackerCard";
 import { LoginButton } from "@/components/LoginButton";
+import { MobileBottomNav, MobileTab } from "@/components/MobileBottomNav";
 import { RapidoEarningsCard } from "@/components/RapidoEarningsCard";
 import { SummaryCard } from "@/components/SummaryCard";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import {
   BudgetData,
   createEmptyMonthBudget,
@@ -108,12 +110,15 @@ export default function Home() {
     clearAuthError,
   } = useGoogleAuth();
 
+  const { canInstall, isStandalone, isIOS, promptInstall } = usePwaInstall();
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [budget, setBudget] = useState<BudgetData>({ months: {} });
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [todayDateKey, setTodayDateKey] = useState<string>("");
   const [newMonthInput, setNewMonthInput] = useState<string>("");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("expenses");
   const [rapidoToggleByMonth, setRapidoToggleByMonth] = useState<
     Record<string, boolean>
   >({});
@@ -154,6 +159,25 @@ export default function Home() {
     ? Boolean(leaveToggleByMonth[activeMonthKey])
     : false;
 
+  const effectiveMobileTab: MobileTab =
+    (mobileTab === "rapido" && !showRapido) ||
+    (mobileTab === "leave" && !showLeaves)
+      ? "expenses"
+      : mobileTab;
+
+  const activeExpensesTotal = activeMonthBudget.expenses.reduce(
+    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
+    0
+  );
+  const activeBalance =
+    (Number.isFinite(activeMonthBudget.salary) ? activeMonthBudget.salary : 0) -
+    activeExpensesTotal;
+  const activeRapidoTotal = activeMonthBudget.rapidoEarnings.reduce(
+    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
+    0
+  );
+  const activeTotalBalance = activeBalance + activeRapidoTotal;
+
   const defaultRapidoDate =
     activeMonthKey && todayDateKey.startsWith(`${activeMonthKey}-`)
       ? todayDateKey
@@ -170,6 +194,7 @@ export default function Home() {
     setNewMonthInput("");
     setRapidoToggleByMonth({});
     setLeaveToggleByMonth({});
+    setMobileTab("expenses");
     setMonthError(null);
     setDriveFileId(null);
     setHasUnsavedChanges(false);
@@ -645,14 +670,14 @@ export default function Home() {
 
       {/* Sticky minimal top bar */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
-        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-base font-semibold tracking-tight sm:text-lg">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
               Budget Tracker
             </h1>
             {token && !isLoading && monthKeys.length > 0 && (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   hasUnsavedChanges
                     ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                     : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
@@ -663,12 +688,60 @@ export default function Home() {
                     hasUnsavedChanges ? "bg-amber-500" : "bg-emerald-500"
                   }`}
                 />
-                {hasUnsavedChanges ? "Unsaved changes" : "Saved"}
+                <span className="hidden sm:inline">
+                  {hasUnsavedChanges ? "Unsaved changes" : "Saved"}
+                </span>
+                <span className="sm:hidden">
+                  {hasUnsavedChanges ? "Unsaved" : "Saved"}
+                </span>
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportJson}
+            className="hidden"
+          />
+
+          {/* Compact Mobile Header Action (< md) */}
+          <div className="flex shrink-0 items-center gap-2 md:hidden">
+            {token ? (
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving || isLoading || monthKeys.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSaving && (
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                )}
+                {isSaving ? "Saving..." : "Save"}
+              </button>
+            ) : (
+              <LoginButton
+                isSignedIn={false}
+                isReady={isReady}
+                isSigningIn={isSigningIn}
+                onSignIn={signIn}
+                onSignOut={handleSignOut}
+              />
+            )}
+          </div>
+
+          {/* Full Desktop Header Actions (>= md) */}
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
+            {canInstall && !isStandalone && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              >
+                Install App
+              </button>
+            )}
             {token && (
               <>
                 <button
@@ -703,13 +776,6 @@ export default function Home() {
                 >
                   Import JSON
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleImportJson}
-                  className="hidden"
-                />
                 <button
                   type="button"
                   onClick={handleSave}
@@ -734,7 +800,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="flex w-full flex-col gap-4 px-4 py-4 sm:px-6">
+      <main className="flex w-full flex-col gap-4 px-4 py-4 pb-24 sm:px-6 md:pb-6">
         {authError && (
           <div
             role="alert"
@@ -810,6 +876,24 @@ export default function Home() {
               in your personal Google Drive. No backend server or database is
               used.
             </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <LoginButton
+                isSignedIn={false}
+                isReady={isReady}
+                isSigningIn={isSigningIn}
+                onSignIn={signIn}
+                onSignOut={handleSignOut}
+              />
+              {canInstall && !isStandalone && (
+                <button
+                  type="button"
+                  onClick={() => void promptInstall()}
+                  className="rounded-md border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  Install App
+                </button>
+              )}
+            </div>
           </section>
         ) : isLoading ? (
           <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200/90 bg-white p-10 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
@@ -821,41 +905,172 @@ export default function Home() {
             Could not load budget months. Click Reload above to try again.
           </section>
         ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
-            {/* Left main area: Expense table & Rapido earnings */}
-            <div className="order-2 min-w-0 space-y-4 lg:order-1">
-              <ExpenseTable
-                key={activeMonthKey}
-                expenses={activeMonthBudget.expenses}
-                defaultDate={defaultRapidoDate}
-                onAddExpense={handleAddExpense}
-                onUpdateExpense={handleUpdateExpense}
-                onDeleteExpense={handleDeleteExpense}
-              />
-              {showRapido && (
-                <RapidoEarningsCard
-                  key={`rapido-${activeMonthKey}`}
-                  earnings={activeMonthBudget.rapidoEarnings}
-                  defaultDate={defaultRapidoDate}
-                  onAddEarning={handleAddRapidoEarning}
-                  onUpdateEarning={handleUpdateRapidoEarning}
-                  onDeleteEarning={handleDeleteRapidoEarning}
-                />
-              )}
-              {showLeaves && (
-                <LeaveTrackerCard
-                  key={`leave-${activeMonthKey}`}
-                  leaves={activeMonthBudget.leaves}
-                  defaultDate={defaultRapidoDate}
-                  onAddLeave={handleAddLeave}
-                  onUpdateLeave={handleUpdateLeave}
-                  onDeleteLeave={handleDeleteLeave}
-                />
-              )}
+          <>
+            {/* Mobile Quick Balance Strip (< md) */}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200/90 bg-white px-3.5 py-2.5 text-xs md:hidden dark:border-zinc-800 dark:bg-zinc-900">
+              <span className="font-medium text-zinc-500 dark:text-zinc-400">
+                {formatMonthLabel(activeMonthKey)}
+              </span>
+              <span
+                className={`font-bold tabular-nums ${
+                  (showRapido ? activeTotalBalance : activeBalance) < 0
+                    ? "text-red-600 dark:text-red-400"
+                    : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {showRapido
+                  ? `Total: ${activeTotalBalance.toFixed(2)}`
+                  : `Balance: ${activeBalance.toFixed(2)}`}
+              </span>
             </div>
 
-            {/* Right sticky sidebar: Month controls + Salary / Expenses / Balance */}
-            <aside className="order-1 space-y-4 lg:order-2 lg:sticky lg:top-18 lg:self-start">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+              {/* Left main area: Expense table, Rapido earnings & Leave notes */}
+              <div className="order-2 min-w-0 space-y-4 lg:order-1">
+                <div
+                  className={
+                    effectiveMobileTab === "expenses"
+                      ? "block"
+                      : "hidden md:block"
+                  }
+                >
+                  <ExpenseTable
+                    key={activeMonthKey}
+                    expenses={activeMonthBudget.expenses}
+                    defaultDate={defaultRapidoDate}
+                    onAddExpense={handleAddExpense}
+                    onUpdateExpense={handleUpdateExpense}
+                    onDeleteExpense={handleDeleteExpense}
+                  />
+                </div>
+                {showRapido && (
+                  <div
+                    className={
+                      effectiveMobileTab === "rapido"
+                        ? "block"
+                        : "hidden md:block"
+                    }
+                  >
+                    <RapidoEarningsCard
+                      key={`rapido-${activeMonthKey}`}
+                      earnings={activeMonthBudget.rapidoEarnings}
+                      defaultDate={defaultRapidoDate}
+                      onAddEarning={handleAddRapidoEarning}
+                      onUpdateEarning={handleUpdateRapidoEarning}
+                      onDeleteEarning={handleDeleteRapidoEarning}
+                    />
+                  </div>
+                )}
+                {showLeaves && (
+                  <div
+                    className={
+                      effectiveMobileTab === "leave"
+                        ? "block"
+                        : "hidden md:block"
+                    }
+                  >
+                    <LeaveTrackerCard
+                      key={`leave-${activeMonthKey}`}
+                      leaves={activeMonthBudget.leaves}
+                      defaultDate={defaultRapidoDate}
+                      onAddLeave={handleAddLeave}
+                      onUpdateLeave={handleUpdateLeave}
+                      onDeleteLeave={handleDeleteLeave}
+                    />
+                  </div>
+                )}
+
+                {/* Mobile More / Drive Tools View (< md) */}
+                {effectiveMobileTab === "more" && (
+                  <section className="divide-y divide-zinc-200/80 rounded-xl border border-zinc-200/90 bg-white dark:divide-zinc-800/80 dark:border-zinc-800 dark:bg-zinc-900 md:hidden">
+                    <div className="p-4">
+                      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        Drive &amp; Backup Tools
+                      </h2>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        Manage your Google Drive budget.json and backups
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void reloadFromDrive(true)}
+                      disabled={isLoading || isSaving}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                    >
+                      <span>Reload from Google Drive</span>
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        {isLoading ? "Loading..." : "Reload"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadBudgetJson(budget)}
+                      disabled={isLoading || monthKeys.length === 0}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                    >
+                      <span>Export backup (.json)</span>
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        Export JSON
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadBudgetCsv(budget)}
+                      disabled={isLoading || monthKeys.length === 0}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                    >
+                      <span>Export spreadsheet (.csv)</span>
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        Export CSV
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isLoading}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                    >
+                      <span>Import backup (.json)</span>
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        Import JSON
+                      </span>
+                    </button>
+                    {canInstall && !isStandalone && (
+                      <button
+                        type="button"
+                        onClick={() => void promptInstall()}
+                        className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+                      >
+                        <span>Install Budget Tracker App</span>
+                        <span className="text-xs font-semibold">Install</span>
+                      </button>
+                    )}
+                    {isIOS && !isStandalone && (
+                      <div className="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400">
+                        iPhone tip: Tap Safari <strong>Share</strong> &rarr;{" "}
+                        <strong>Add to Home Screen</strong> to save an app icon.
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                    >
+                      <span>Google Account</span>
+                      <span>Sign out</span>
+                    </button>
+                  </section>
+                )}
+              </div>
+
+              {/* Right sticky sidebar: Month controls + Salary / Expenses / Balance */}
+              <aside
+                className={`order-1 space-y-4 lg:sticky lg:top-18 lg:order-2 lg:self-start ${
+                  effectiveMobileTab === "summary"
+                    ? "block"
+                    : "hidden md:block"
+                }`}
+              >
               <section
                 aria-label="Month Selection"
                 className="space-y-3 rounded-xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
@@ -970,8 +1185,18 @@ export default function Home() {
               />
             </aside>
           </div>
+          </>
         )}
       </main>
+
+      {token && !isLoading && monthKeys.length > 0 && (
+        <MobileBottomNav
+          activeTab={effectiveMobileTab}
+          showRapido={showRapido}
+          showLeaves={showLeaves}
+          onSelectTab={setMobileTab}
+        />
+      )}
     </div>
   );
 }

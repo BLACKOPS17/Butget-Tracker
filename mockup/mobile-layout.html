@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Budget Tracker — Mobile &amp; Desktop Layout UI Mockup</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f5;
+      --border: #e4e4e7;
+      --text: #18181b;
+      --muted: #71717a;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --blue-text: #1d4ed8;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --green-text: #047857;
+      --yellow: #facc15;
+      --yellow-soft: #fef9c3;
+      --yellow-text: #854d0e;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --red-text: #b91c1c;
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #09090b;
+        --surface: #18181b;
+        --surface-soft: #0f0f12;
+        --border: #27272a;
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --blue: #3b82f6;
+        --blue-soft: rgba(30, 58, 138, 0.35);
+        --blue-text: #93c5fd;
+        --green: #10b981;
+        --green-soft: rgba(6, 78, 59, 0.4);
+        --green-text: #6ee7b7;
+        --yellow: #eab308;
+        --yellow-soft: rgba(113, 63, 18, 0.45);
+        --yellow-text: #fde047;
+        --red: #ef4444;
+        --red-soft: rgba(127, 29, 29, 0.38);
+        --red-text: #fca5a5;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .page {
+      width: 100%;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    @media (min-width: 768px) {
+      .page { padding: 20px 24px 36px; }
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    .bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    .btn.yellow-on {
+      background: var(--yellow);
+      color: #09090b;
+      border-color: var(--yellow);
+    }
+
+    .btn.red-on {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    .pill.green { background: var(--green-soft); color: var(--green-text); border-color: transparent; }
+    .pill.yellow { background: var(--yellow-soft); color: var(--yellow-text); border-color: transparent; }
+    .pill.red { background: var(--red-soft); color: var(--red-text); border-color: transparent; }
+
+    .stage {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 1120px) {
+      .stage.both {
+        grid-template-columns: 390px minmax(0, 1fr);
+      }
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Phone Frame */
+    .phone-frame {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      border: 4px solid var(--border);
+      border-radius: 34px;
+      background: var(--bg);
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14);
+      display: flex;
+      flex-direction: column;
+      height: 700px;
+      position: relative;
+    }
+
+    .phone-status {
+      background: var(--surface);
+      padding: 10px 18px 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .phone-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-strip {
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .phone-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 12px 86px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .m-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .m-input {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Instagram-style floating bottom dock */
+    .floating-wrap {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      pointer-events: none;
+    }
+
+    .floating-dock {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 2px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .floating-dock {
+        background: rgba(24, 24, 27, 0.92);
+      }
+    }
+
+    .dock-tab {
+      position: relative;
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .dock-tab.active {
+      background: var(--surface-soft);
+      color: var(--blue-text);
+    }
+
+    .dock-tab.active.yellow { color: var(--yellow-text); }
+    .dock-tab.active.red { color: var(--red-text); }
+
+    .dock-dot {
+      position: absolute;
+      top: 4px;
+      right: 14px;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+    }
+
+    .dock-dot.yellow { background: var(--yellow); }
+    .dock-dot.red { background: var(--red); }
+
+    /* Desktop Frame */
+    .desktop-frame {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--bg);
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+    }
+
+    .d-topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .d-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 290px;
+      gap: 14px;
+      padding: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 720px) {
+      .d-grid { grid-template-columns: 1fr; }
+    }
+
+    .d-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 10px;
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .switch {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .switch span {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+      transition: transform 0.15s;
+    }
+
+    .switch[aria-checked="true"] span { transform: translateX(18px); }
+    .switch.yellow[aria-checked="true"] { background: var(--yellow); border-color: transparent; }
+    .switch.red[aria-checked="true"] { background: var(--red); border-color: transparent; }
+
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Mockup Toolbar -->
+    <section class="bar">
+      <div>
+        <h1 style="font-size:17px;">Layout UI Mockup — Mobile Floating Bar &amp; Desktop</h1>
+        <p class="small muted">Test switching views and toggling the Yellow Rapido / Red Leave switches before coding.</p>
+      </div>
+      <div class="btn-row">
+        <button id="mode-both" type="button" class="btn active">Mobile + Desktop</button>
+        <button id="mode-mobile" type="button" class="btn">Mobile Only</button>
+        <button id="mode-desktop" type="button" class="btn">Desktop Only</button>
+        <button id="global-rapido" type="button" class="btn yellow-on">Rapido: ON</button>
+        <button id="global-leave" type="button" class="btn">Leave: OFF</button>
+      </div>
+    </section>
+
+    <div id="stage" class="stage both">
+      <!-- MOBILE VIEW MOCKUP -->
+      <div id="mobile-wrap">
+        <div class="label-row">
+          <span>MOBILE VIEW (&lt; 768px) — Instagram-Style Floating Dock</span>
+          <span class="pill">390px</span>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-status">
+            <span>16:29</span>
+            <span>budget.kodetomates.in</span>
+            <span>5G</span>
+          </div>
+
+          <header class="phone-header">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <strong style="font-size:14px;">Budget Tracker</strong>
+              <span class="pill green">Saved</span>
+            </div>
+            <button type="button" class="btn" style="background:var(--green); color:#fff; border-color:var(--green); padding:5px 12px;">
+              Save
+            </button>
+          </header>
+
+          <div class="phone-strip">
+            <span class="muted" style="font-weight:600;">Dec 2026</span>
+            <span style="font-weight:700; color:var(--green-text); font-variant-numeric:tabular-nums;">Balance: 7,500.00</span>
+          </div>
+
+          <div id="phone-scroll" class="phone-scroll"></div>
+
+          <!-- Instagram-style floating bottom bar -->
+          <div class="floating-wrap">
+            <nav id="phone-dock" class="floating-dock" aria-label="Mobile bottom navigation"></nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESKTOP VIEW MOCKUP -->
+      <div id="desktop-wrap">
+        <div class="label-row">
+          <span>DESKTOP VIEW (&ge; 1024px) — Full-Width Sticky Sidebar Preserved</span>
+          <span class="pill">Full Width</span>
+        </div>
+
+        <div class="desktop-frame">
+          <header class="d-topbar">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong style="font-size:15px;">Budget Tracker</strong>
+              <span class="pill green">Saved</span>
+            </div>
+            <div class="btn-row" style="font-size:11px;">
+              <span class="muted">Reload</span>
+              <span class="muted">Export JSON</span>
+              <span class="muted">Export CSV</span>
+              <span class="muted">Import JSON</span>
+              <span class="btn" style="background:var(--green); color:#fff; border-color:var(--green);">Save to Drive</span>
+              <span class="btn">Sign out</span>
+            </div>
+          </header>
+
+          <div class="d-grid">
+            <!-- Left Main Column -->
+            <div style="display:flex; flex-direction:column; gap:12px; min-width:0;">
+              <div class="d-card">
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                  <strong style="font-size:14px;">Expenses</strong>
+                  <span class="small muted">2 entries</span>
+                </div>
+                <div style="overflow-x:auto;">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>For</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th>EMI Progress</th>
+                        <th style="text-align:right;">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="muted">1</td>
+                        <td><strong>Laptop</strong></td>
+                        <td>7000.00</td>
+                        <td><span class="pill green">Paid</span></td>
+                        <td class="muted">2026-12-01</td>
+                        <td>4 / 8 paid · Rem: 28000.00</td>
+                        <td style="text-align:right; color:var(--blue-text);">Edit &nbsp;<span style="color:var(--red-text);">Delete</span></td>
+                      </tr>
+                      <tr>
+                        <td class="muted">2</td>
+                        <td><strong>For Home</strong></td>
+                        <td>3000.00</td>
+                        <td><span class="pill green">Paid</span></td>
+                        <td class="muted">2026-12-01</td>
+                        <td class="muted">&mdash;</td>
+                        <td style="text-align:right; color:var(--blue-text);">Edit &nbsp;<span style="color:var(--red-text);">Delete</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="desktop-rapido" class="d-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <strong style="font-size:14px;">Rapido Earnings</strong>
+                  <span class="pill yellow">Total: 911.00</span>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Rapido Amount Earned</th>
+                      <th>Notes</th>
+                      <th style="text-align:right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Thu, Dec 03</td>
+                      <td><strong>911.00</strong></td>
+                      <td class="muted">796+115</td>
+                      <td style="text-align:right; color:var(--blue-text);">Edit &nbsp;<span style="color:var(--red-text);">Delete</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div id="desktop-leave" class="d-card hidden">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <strong style="font-size:14px;">Leave of This Month</strong>
+                  <span class="pill red">Leaves: 0 · Permissions: 1</span>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Leave / Permission</th>
+                      <th>Date</th>
+                      <th>Day</th>
+                      <th>Hour</th>
+                      <th style="text-align:right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="muted">1</td>
+                      <td><span class="pill">Permission</span></td>
+                      <td>2026-12-04</td>
+                      <td>Friday</td>
+                      <td>2</td>
+                      <td style="text-align:right; color:var(--blue-text);">Edit &nbsp;<span style="color:var(--red-text);">Delete</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right Sticky Sidebar -->
+            <aside style="display:flex; flex-direction:column; gap:12px;">
+              <div class="d-card">
+                <p style="font-size:11px; text-transform:uppercase; color:var(--muted); font-weight:600;">Active Month</p>
+                <div class="m-input" style="margin-top:6px; color:var(--text); font-weight:600;">December 2026 (2026-12)</div>
+
+                <div class="switch-row">
+                  <div>
+                    <strong>Track Rapido Earnings</strong>
+                    <div id="d-rapido-hint" class="small muted">ON · Shown below Expenses</div>
+                  </div>
+                  <button id="d-rapido-switch" type="button" role="switch" aria-checked="true" class="switch yellow"><span></span></button>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <strong>Leave of This Month</strong>
+                    <div id="d-leave-hint" class="small muted">OFF · Hidden</div>
+                  </div>
+                  <button id="d-leave-switch" type="button" role="switch" aria-checked="false" class="switch red"><span></span></button>
+                </div>
+              </div>
+
+              <div class="d-card" style="padding:0; overflow:hidden;">
+                <div style="padding:12px; border-bottom:1px solid var(--border);">
+                  <div class="small muted" style="text-transform:uppercase; font-size:11px;">Salary</div>
+                  <div style="font-size:16px; font-weight:700; margin-top:2px;">14500</div>
+                </div>
+                <div style="padding:12px; border-bottom:1px solid var(--border);">
+                  <div class="small muted" style="text-transform:uppercase; font-size:11px;">Total Expenses</div>
+                  <div style="font-size:17px; font-weight:700; margin-top:2px;">7000.00</div>
+                </div>
+                <div style="padding:12px; border-bottom:1px solid var(--border);">
+                  <div class="small muted" style="text-transform:uppercase; font-size:11px;">Balance</div>
+                  <div style="font-size:19px; font-weight:700; color:var(--green-text); margin-top:2px;">7500.00</div>
+                </div>
+                <div id="d-sum-rapido" style="padding:12px; border-bottom:1px solid var(--border);">
+                  <div class="small muted" style="text-transform:uppercase; font-size:11px;">Rapido Earned</div>
+                  <div style="font-size:17px; font-weight:700; color:var(--yellow-text); margin-top:2px;">911.00</div>
+                </div>
+                <div id="d-sum-total" style="padding:12px;">
+                  <div class="small muted" style="text-transform:uppercase; font-size:11px;">Total Balance</div>
+                  <div style="font-size:19px; font-weight:700; color:var(--green-text); margin-top:2px;">8411.00</div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let viewMode = "both";
+    let mobileTab = "expenses";
+    let rapidoOn = true;
+    let leaveOn = false;
+
+    const el = (id) => document.getElementById(id);
+
+    const svg = {
+      expenses: '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>',
+      rapido: '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>',
+      leave: '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>',
+      summary: '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>',
+      more: '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>'
+    };
+
+    function render() {
+      // View mode buttons
+      el("mode-both").classList.toggle("active", viewMode === "both");
+      el("mode-mobile").classList.toggle("active", viewMode === "mobile");
+      el("mode-desktop").classList.toggle("active", viewMode === "desktop");
+
+      el("stage").className = `stage ${viewMode === "both" ? "both" : ""}`;
+      el("mobile-wrap").classList.toggle("hidden", viewMode === "desktop");
+      el("desktop-wrap").classList.toggle("hidden", viewMode === "mobile");
+
+      // Global toggles
+      el("global-rapido").textContent = `Rapido: ${rapidoOn ? "ON" : "OFF"}`;
+      el("global-rapido").className = `btn ${rapidoOn ? "yellow-on" : ""}`;
+      el("global-leave").textContent = `Leave: ${leaveOn ? "ON" : "OFF"}`;
+      el("global-leave").className = `btn ${leaveOn ? "red-on" : ""}`;
+
+      // Desktop sync
+      el("desktop-rapido").classList.toggle("hidden", !rapidoOn);
+      el("desktop-leave").classList.toggle("hidden", !leaveOn);
+      el("d-sum-rapido").classList.toggle("hidden", !rapidoOn);
+      el("d-sum-total").classList.toggle("hidden", !rapidoOn);
+      el("d-rapido-switch").setAttribute("aria-checked", String(rapidoOn));
+      el("d-leave-switch").setAttribute("aria-checked", String(leaveOn));
+      el("d-rapido-hint").textContent = rapidoOn ? "ON · Shown below Expenses" : "OFF · Hidden";
+      el("d-leave-hint").textContent = leaveOn ? "ON · Shown below" : "OFF · Hidden";
+
+      // Mobile dock tabs
+      const tabs = [{ id: "expenses", label: "Expenses", cls: "" }];
+      if (rapidoOn) tabs.push({ id: "rapido", label: "Rapido", cls: "yellow" });
+      if (leaveOn) tabs.push({ id: "leave", label: "Leave", cls: "red" });
+      tabs.push({ id: "summary", label: "Summary", cls: "" });
+      tabs.push({ id: "more", label: "More", cls: "" });
+
+      if (!tabs.some((t) => t.id === mobileTab)) {
+        mobileTab = "expenses";
+      }
+
+      el("phone-dock").innerHTML = tabs.map((t) => `
+        <button type="button" data-tab="${t.id}" class="dock-tab ${t.cls} ${mobileTab === t.id ? "active" : ""}">
+          ${t.cls ? `<span class="dock-dot ${t.cls}"></span>` : ""}
+          ${svg[t.id]}
+          <span>${t.label}</span>
+        </button>
+      `).join("");
+
+      el("phone-dock").querySelectorAll("button[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mobileTab = btn.getAttribute("data-tab");
+          render();
+        });
+      });
+
+      // Mobile screen content
+      const scroll = el("phone-scroll");
+      if (mobileTab === "expenses") {
+        scroll.innerHTML = `
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:13px;">Add Expense</strong>
+              <span class="small muted">Dec 2026</span>
+            </div>
+            <div class="m-input">For (e.g. Groceries)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="m-input">Amount</div>
+              <div class="m-input">2026-12-04</div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="small muted">[ ] Track EMI</span>
+              <span class="btn active">Add Expense</span>
+            </div>
+          </div>
+
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:start;">
+              <div>
+                <span class="small muted">#1 · Fri, Dec 01</span>
+                <div style="font-weight:700; font-size:14px;">Laptop</div>
+              </div>
+              <span class="pill green">Paid</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:15px;">7000.00</strong>
+              <span class="small muted">4 / 8 paid · Rem: 28000</span>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:12px; font-size:12px;">
+              <span style="color:var(--blue-text); font-weight:600;">Edit</span>
+              <span style="color:var(--red-text); font-weight:600;">Delete</span>
+            </div>
+          </div>
+
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:start;">
+              <div>
+                <span class="small muted">#2 · Fri, Dec 01</span>
+                <div style="font-weight:700; font-size:14px;">For Home</div>
+              </div>
+              <span class="pill green">Paid</span>
+            </div>
+            <strong style="font-size:15px;">3000.00</strong>
+          </div>
+        `;
+      } else if (mobileTab === "rapido") {
+        scroll.innerHTML = `
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">Rapido Earnings</strong>
+              <span class="pill yellow">Total: 911.00</span>
+            </div>
+            <div class="m-input">2026-12-03</div>
+            <div class="m-input">Amount (e.g. 500 or 796+115)</div>
+            <div style="display:flex; justify-content:flex-end;">
+              <span class="btn yellow-on">Add Earning</span>
+            </div>
+          </div>
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>Thu, Dec 03</strong>
+              <strong>911.00</strong>
+            </div>
+            <span class="small muted">Notes: 796+115</span>
+          </div>
+        `;
+      } else if (mobileTab === "leave") {
+        scroll.innerHTML = `
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">Leave of This Month</strong>
+              <span class="pill red">Leaves: 0 · Perm: 1</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="m-input">Permission</div>
+              <div class="m-input">Hour: 2</div>
+            </div>
+            <div style="display:flex; justify-content:flex-end;">
+              <span class="btn red-on">Add Entry</span>
+            </div>
+          </div>
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="pill">Permission</span>
+              <span class="small muted">2 hrs</span>
+            </div>
+            <span class="small muted">2026-12-04 (Friday)</span>
+          </div>
+        `;
+      } else if (mobileTab === "summary") {
+        scroll.innerHTML = `
+          <div class="m-card">
+            <div class="small muted" style="text-transform:uppercase; font-size:11px;">Active Month</div>
+            <div class="m-input" style="color:var(--text); font-weight:600;">December 2026 (2026-12)</div>
+
+            <div class="switch-row">
+              <div>
+                <strong>Track Rapido Earnings</strong>
+                <div class="small muted">${rapidoOn ? "ON · Tab visible" : "OFF · Hidden"}</div>
+              </div>
+              <button id="m-rapido-switch" type="button" role="switch" aria-checked="${rapidoOn}" class="switch yellow"><span></span></button>
+            </div>
+
+            <div class="switch-row">
+              <div>
+                <strong>Leave of This Month</strong>
+                <div class="small muted">${leaveOn ? "ON · Tab visible" : "OFF · Hidden"}</div>
+              </div>
+              <button id="m-leave-switch" type="button" role="switch" aria-checked="${leaveOn}" class="switch red"><span></span></button>
+            </div>
+          </div>
+
+          <div class="m-card" style="padding:0; overflow:hidden;">
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span class="small muted">SALARY</span><strong>14,500.00</strong>
+            </div>
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span class="small muted">EXPENSES</span><strong>7,000.00</strong>
+            </div>
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span class="small muted">BALANCE</span><strong style="color:var(--green-text);">7,500.00</strong>
+            </div>
+            ${rapidoOn ? `
+              <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+                <span class="small muted">RAPIDO EARNED</span><strong style="color:var(--yellow-text);">911.00</strong>
+              </div>
+              <div style="padding:12px; display:flex; justify-content:space-between;">
+                <span class="small muted">TOTAL BALANCE</span><strong style="color:var(--green-text);">8,411.00</strong>
+              </div>
+            ` : ""}
+          </div>
+        `;
+        el("m-rapido-switch").addEventListener("click", () => { rapidoOn = !rapidoOn; render(); });
+        el("m-leave-switch").addEventListener("click", () => { leaveOn = !leaveOn; render(); });
+      } else if (mobileTab === "more") {
+        scroll.innerHTML = `
+          <div class="m-card" style="padding:0; overflow:hidden;">
+            <div style="padding:12px; border-bottom:1px solid var(--border); font-weight:700;">Drive &amp; File Actions</div>
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span>Reload from Drive</span><span style="color:var(--blue-text); font-weight:600;">Reload</span>
+            </div>
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span>Export backup</span><span style="color:var(--blue-text); font-weight:600;">Export JSON</span>
+            </div>
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span>Export spreadsheet</span><span style="color:var(--blue-text); font-weight:600;">Export CSV</span>
+            </div>
+            <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+              <span>Import backup</span><span style="color:var(--blue-text); font-weight:600;">Import JSON</span>
+            </div>
+            <div style="padding:12px; display:flex; justify-content:space-between; color:var(--red-text); font-weight:600;">
+              <span>Google Account</span><span>Sign out</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    el("mode-both").addEventListener("click", () => { viewMode = "both"; render(); });
+    el("mode-mobile").addEventListener("click", () => { viewMode = "mobile"; render(); });
+    el("mode-desktop").addEventListener("click", () => { viewMode = "desktop"; render(); });
+    el("global-rapido").addEventListener("click", () => { rapidoOn = !rapidoOn; render(); });
+    el("global-leave").addEventListener("click", () => { leaveOn = !leaveOn; render(); });
+    el("d-rapido-switch").addEventListener("click", () => { rapidoOn = !rapidoOn; render(); });
+    el("d-leave-switch").addEventListener("click", () => { leaveOn = !leaveOn; render(); });
+
+    render();
+  </script>
+</body>
+</html>

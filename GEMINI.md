@@ -11,10 +11,11 @@ The owner is a full-stack developer (Next.js/React, Spring Boot, PostgreSQL) lea
 ## Stack & Folder Layout
 - Next.js App Router (TypeScript, Tailwind CSS v4)
 - Root folder structure (kept `app/` at project root, not `src/`):
-  - `app/` (`page.tsx`, `layout.tsx`, `globals.css`)
-  - `components/` (`LoginButton.tsx`, `SummaryCard.tsx`, `ExpenseTable.tsx`, `RapidoEarningsCard.tsx`, `LeaveTrackerCard.tsx`)
-  - `hooks/` (`useGoogleAuth.ts`)
+  - `app/` (`page.tsx`, `layout.tsx`, `globals.css`, `manifest.ts`)
+  - `components/` (`LoginButton.tsx`, `SummaryCard.tsx`, `ExpenseTable.tsx`, `RapidoEarningsCard.tsx`, `LeaveTrackerCard.tsx`, `MobileBottomNav.tsx`)
+  - `hooks/` (`useGoogleAuth.ts`, `usePwaInstall.ts`)
   - `lib/` (`budget.ts`, `drive.ts`, `exportImport.ts`)
+  - `public/` (`sw.js`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`)
 
 ## Hard Constraints
 - **NO backend, NO database, NO API routes.** Everything runs in the browser.
@@ -56,8 +57,8 @@ The owner is a full-stack developer (Next.js/React, Spring Boot, PostgreSQL) lea
 8. Added validation (no negative amounts/salary, no empty expense names, valid EMI bounds) and loading/error states for Drive calls.
 
 ### Remaining Next Steps
-9. Deploy to Vercel (free tier), add the Vercel production URL to Google Cloud OAuth authorized JavaScript origins, and publish the OAuth consent screen from "Testing" to "In production".
-10. Later: convert to a PWA first, then consider a mobile app (e.g., React Native / Expo).
+9. Publish the OAuth consent screen from "Testing" to "In production" in Google Cloud Console when ready for any external Google user (already deployed to Vercel / `budget.kodetomates.in`).
+10. Mobile-responsive Instagram-style floating bottom bar and PWA (`manifest.ts`, `sw.js`, icons) implemented; consider a native app wrapper (e.g., React Native / Expo) later if iOS standalone OAuth popups need native handling.
 
 ## Rules for the AI
 - Keep the code simple and well-commented (the user is learning OAuth and the Drive API).

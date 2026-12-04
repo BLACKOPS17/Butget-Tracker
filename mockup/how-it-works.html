@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Budget Tracker — How It Works (Interactive Guide & Mockup)</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f5;
+      --border: #e4e4e7;
+      --text: #18181b;
+      --muted: #71717a;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --blue-text: #1d4ed8;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --green-text: #047857;
+      --yellow: #facc15;
+      --yellow-hover: #eab308;
+      --yellow-soft: #fef9c3;
+      --yellow-text: #854d0e;
+      --red: #dc2626;
+      --red-hover: #b91c1c;
+      --red-soft: #fef2f2;
+      --red-text: #b91c1c;
+      --amber-soft: #fffbeb;
+      --amber-text: #92400e;
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #09090b;
+        --surface: #18181b;
+        --surface-soft: #0f0f12;
+        --border: #27272a;
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --blue: #3b82f6;
+        --blue-soft: rgba(30, 58, 138, 0.35);
+        --blue-text: #93c5fd;
+        --green: #10b981;
+        --green-soft: rgba(6, 78, 59, 0.4);
+        --green-text: #6ee7b7;
+        --yellow: #eab308;
+        --yellow-hover: #facc15;
+        --yellow-soft: rgba(113, 63, 18, 0.45);
+        --yellow-text: #fde047;
+        --red: #ef4444;
+        --red-hover: #dc2626;
+        --red-soft: rgba(127, 29, 29, 0.38);
+        --red-text: #fca5a5;
+        --amber-soft: rgba(120, 53, 15, 0.4);
+        --amber-text: #fcd34d;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 28px 24px 56px;
+      }
+    }
+
+    h1, h2, h3, p {
+      margin: 0;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .section {
+      margin-top: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 22px;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+
+    .pill.green {
+      background: var(--green-soft);
+      color: var(--green-text);
+      border-color: transparent;
+    }
+
+    .pill.yellow {
+      background: var(--yellow-soft);
+      color: var(--yellow-text);
+      border-color: transparent;
+    }
+
+    .pill.red {
+      background: var(--red-soft);
+      color: var(--red-text);
+      border-color: transparent;
+    }
+
+    .pill.blue {
+      background: var(--blue-soft);
+      color: var(--blue-text);
+      border-color: transparent;
+    }
+
+    .pill.amber {
+      background: var(--amber-soft);
+      color: var(--amber-text);
+      border-color: transparent;
+    }
+
+    .hero h1 {
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .small {
+      font-size: 12px;
+    }
+
+    /* Multi-user flow grid */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    @media (min-width: 900px) {
+      .flow-grid {
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        align-items: center;
+      }
+    }
+
+    .flow-arrow {
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .user-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .user-box + .user-box {
+      margin-top: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* Simulator frame */
+    .sim-shell {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .sim-banner {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: opacity 0.15s, background 0.15s;
+    }
+
+    .btn:hover {
+      opacity: 0.9;
+    }
+
+    .btn.active {
+      background: var(--blue);
+      color: #ffffff;
+      border-color: var(--blue);
+    }
+
+    .btn.primary {
+      background: var(--blue);
+      color: #ffffff;
+      border-color: var(--blue);
+    }
+
+    .btn.green {
+      background: var(--green);
+      color: #ffffff;
+      border-color: var(--green);
+    }
+
+    .btn.yellow {
+      background: var(--yellow);
+      color: #09090b;
+      border-color: var(--yellow);
+    }
+
+    .btn.red {
+      background: var(--red);
+      color: #ffffff;
+      border-color: var(--red);
+    }
+
+    .btn.ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .btn.ghost:hover {
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+
+    .app-topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      padding: 16px;
+    }
+
+    @media (min-width: 1024px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr) 320px;
+        align-items: start;
+      }
+    }
+
+    .main-col {
+      order: 2;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .side-col {
+      order: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (min-width: 1024px) {
+      .main-col { order: 1; }
+      .side-col { order: 2; }
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .form-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .progress-bar {
+      width: 110px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--blue);
+    }
+
+    /* Toggle switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      flex-shrink: 0;
+      padding: 0;
+      transition: background 0.15s;
+    }
+
+    .switch .knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s;
+    }
+
+    .switch[aria-checked="true"] .knob {
+      transform: translateX(20px);
+    }
+
+    .switch.yellow[aria-checked="true"] {
+      background: var(--yellow);
+      border-color: transparent;
+    }
+
+    .switch.red[aria-checked="true"] {
+      background: var(--red);
+      border-color: transparent;
+    }
+
+    /* Summary stack */
+    .summary-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .summary-row {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .summary-row:last-child {
+      border-bottom: none;
+    }
+
+    .summary-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .summary-val {
+      margin-top: 4px;
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .val-green { color: var(--green-text); }
+    .val-red { color: var(--red-text); }
+    .val-yellow { color: var(--yellow-text); }
+
+    pre.json-box {
+      margin: 12px 0 0;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .toast {
+      margin: 12px 16px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--green-soft);
+      color: var(--green-text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero -->
+    <section class="card hero">
+      <div class="hero-badges">
+        <span class="pill green">100% Private · Zero Backend</span>
+        <span class="pill blue">Multi-User via Google Drive</span>
+        <span class="pill yellow">Optional Rapido Tracking</span>
+        <span class="pill red">Optional Leave Notes</span>
+      </div>
+      <h1>Budget Tracker — How It Works</h1>
+      <p class="muted">
+        A personal monthly budget &amp; expense tracker built for multiple users. Each person signs in with
+        <strong>their own Google account</strong>, and every rupee/dollar they track stays strictly inside a single
+        <code>budget.json</code> file in <strong>their own Google Drive</strong>.
+      </p>
+    </section>
+
+    <!-- Section 1: Multi-User Privacy & Data Flow -->
+    <section class="section card">
+      <div class="card-head">
+        <h2>1. How Each Person's Data Stays 100% Private</h2>
+        <span class="small muted">No database · No server · Narrow <code>drive.file</code> scope</span>
+      </div>
+      <div class="flow-grid">
+        <div>
+          <div class="user-box">
+            <strong>Friend / Family #1</strong>
+            <span class="small muted">Signs in with <code>alex@gmail.com</code></span>
+          </div>
+          <div class="user-box">
+            <strong>Friend / Family #2</strong>
+            <span class="small muted">Signs in with <code>priya@gmail.com</code></span>
+          </div>
+        </div>
+
+        <div class="flow-arrow">&rarr;</div>
+
+        <div class="user-box" style="text-align:center; padding:18px;">
+          <strong>Budget Tracker Web App</strong>
+          <span class="small muted">Runs purely in each person's browser</span>
+          <span class="pill blue" style="margin:4px auto 0;">Scope: drive.file only</span>
+          <span class="small muted">Can only see <code>budget.json</code> it created—never other Drive files or photos.</span>
+        </div>
+
+        <div class="flow-arrow">&rarr;</div>
+
+        <div>
+          <div class="user-box">
+            <strong>Alex's Google Drive</strong>
+            <span class="small muted">Private <code>budget.json</code> (only Alex can access)</span>
+          </div>
+          <div class="user-box">
+            <strong>Priya's Google Drive</strong>
+            <span class="small muted">Private <code>budget.json</code> (only Priya can access)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Simulator -->
+    <section class="section">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div>
+          <h2>2. Try the Interactive App Mockup</h2>
+          <p class="small muted">Switch demo Google accounts, toggle Yellow Rapido or Red Leave switches, edit Salary, or test adding rows.</p>
+        </div>
+      </div>
+
+      <div class="sim-shell">
+        <!-- Demo Account Switcher -->
+        <div class="sim-banner">
+          <div class="btn-group">
+            <span class="small muted" style="font-weight:600;">Demo Google Account:</span>
+            <button id="user-btn-alex" type="button" class="btn active">Alex (alex@gmail.com)</button>
+            <button id="user-btn-priya" type="button" class="btn">Priya (priya@gmail.com)</button>
+          </div>
+          <div class="btn-group">
+            <button id="btn-toggle-json" type="button" class="btn">View budget.json</button>
+          </div>
+        </div>
+
+        <!-- Simulated Sticky Top Bar -->
+        <div class="app-topbar">
+          <div class="btn-group">
+            <strong style="font-size:15px;">Budget Tracker</strong>
+            <span id="sim-dirty-badge" class="pill green">Saved</span>
+            <span id="sim-user-label" class="small muted"></span>
+          </div>
+          <div class="btn-group">
+            <button id="sim-btn-reload" type="button" class="btn ghost">Reload</button>
+            <button id="sim-btn-export" type="button" class="btn ghost">Export JSON / CSV</button>
+            <button id="sim-btn-save" type="button" class="btn green">Save to Drive</button>
+          </div>
+        </div>
+
+        <div id="sim-toast" class="toast hidden">
+          <span id="sim-toast-msg"></span>
+          <button id="sim-toast-close" type="button" class="btn ghost" style="padding:2px 6px;">Dismiss</button>
+        </div>
+
+        <div id="sim-json-panel" class="hidden" style="padding:0 16px;">
+          <pre id="sim-json-code" class="json-box"></pre>
+        </div>
+
+        <!-- Two-Column Workspace -->
+        <div class="workspace">
+          <!-- Left Main Column -->
+          <div class="main-col">
+            <!-- Expenses Card -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Expenses</h3>
+                <span id="sim-exp-count" class="small muted">0 entries</span>
+              </div>
+
+              <form id="sim-exp-form" class="form-box">
+                <div class="field">
+                  <label for="sim-exp-name">For *</label>
+                  <input id="sim-exp-name" type="text" placeholder="e.g. Rent, Phone EMI" />
+                </div>
+                <div class="field">
+                  <label for="sim-exp-amount">Amount</label>
+                  <input id="sim-exp-amount" type="number" min="0" step="0.01" placeholder="0" />
+                </div>
+                <div class="field">
+                  <label for="sim-exp-date">Date</label>
+                  <input id="sim-exp-date" type="date" />
+                </div>
+                <div class="field">
+                  <label for="sim-exp-status">Status</label>
+                  <select id="sim-exp-status">
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="sim-exp-emi">EMI Paid / Total</label>
+                  <input id="sim-exp-emi" type="text" placeholder="Optional e.g. 1/6" />
+                </div>
+                <div>
+                  <button type="submit" class="btn primary" style="width:100%;">Add Expense</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>For</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                      <th>EMI Progress</th>
+                      <th style="text-align:right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sim-exp-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Yellow Rapido Earnings Card (Conditional) -->
+            <div id="sim-rapido-card" class="card hidden">
+              <div class="card-head">
+                <div class="btn-group">
+                  <h3>Rapido Earnings</h3>
+                  <span id="sim-rapido-count" class="small muted">0 entries</span>
+                </div>
+                <span id="sim-rapido-badge" class="pill yellow">Total: 0.00</span>
+              </div>
+
+              <form id="sim-rapido-form" class="form-box">
+                <div class="field">
+                  <label for="sim-rapido-date">Date</label>
+                  <input id="sim-rapido-date" type="date" />
+                </div>
+                <div class="field">
+                  <label for="sim-rapido-amt">Rapido earned (or 796+115)</label>
+                  <input id="sim-rapido-amt" type="text" placeholder="e.g. 500 or 796+115" />
+                </div>
+                <div class="field">
+                  <label for="sim-rapido-notes">Notes</label>
+                  <input id="sim-rapido-notes" type="text" placeholder="Optional" />
+                </div>
+                <div>
+                  <button type="submit" class="btn yellow" style="width:100%;">Add Earning</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Rapido Amount Earned</th>
+                      <th>Notes</th>
+                      <th style="text-align:right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sim-rapido-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Red Leave of This Month Card (Conditional, starts OFF) -->
+            <div id="sim-leave-card" class="card hidden">
+              <div class="card-head">
+                <div class="btn-group">
+                  <h3>Leave of This Month</h3>
+                  <span id="sim-leave-count" class="small muted">0 entries</span>
+                </div>
+                <span id="sim-leave-badge" class="pill red">Leaves: 0 · Permissions: 0</span>
+              </div>
+
+              <form id="sim-leave-form" class="form-box">
+                <div class="field">
+                  <label for="sim-leave-type">Leave / Permission</label>
+                  <select id="sim-leave-type">
+                    <option value="Leave">Leave</option>
+                    <option value="Permission">Permission</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="sim-leave-date">Date</label>
+                  <input id="sim-leave-date" type="date" />
+                </div>
+                <div class="field">
+                  <label for="sim-leave-hours">Hour</label>
+                  <input id="sim-leave-hours" type="text" placeholder="e.g. 2 or Full day" />
+                </div>
+                <div>
+                  <button type="submit" class="btn red" style="width:100%;">Add Entry</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Leave / Permission</th>
+                      <th>Date</th>
+                      <th>Day</th>
+                      <th>Hour</th>
+                      <th style="text-align:right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sim-leave-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Right Sidebar -->
+          <aside class="side-col">
+            <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="field">
+                <label for="sim-month-select">Active Month</label>
+                <select id="sim-month-select"></select>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <strong style="font-size:12px;">Track Rapido Earnings</strong>
+                  <p id="sim-rapido-hint" class="small muted">OFF</p>
+                </div>
+                <button id="sim-rapido-switch" type="button" role="switch" aria-checked="false" class="switch yellow">
+                  <span class="knob"></span>
+                </button>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <strong style="font-size:12px;">Leave of This Month</strong>
+                  <p id="sim-leave-hint" class="small muted">OFF</p>
+                </div>
+                <button id="sim-leave-switch" type="button" role="switch" aria-checked="false" class="switch red">
+                  <span class="knob"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card summary-card">
+              <div class="summary-row">
+                <div class="summary-label">Salary</div>
+                <div class="field" style="margin-top:6px;">
+                  <input id="sim-salary-input" type="number" min="0" step="100" style="font-size:16px; font-weight:700;" />
+                </div>
+              </div>
+              <div class="summary-row">
+                <div class="summary-label">Total Expenses</div>
+                <div id="sim-total-exp" class="summary-val">0.00</div>
+                <div id="sim-emi-sub" class="small muted">0 items</div>
+              </div>
+              <div class="summary-row">
+                <div class="summary-label">Balance</div>
+                <div id="sim-balance" class="summary-val val-green">0.00</div>
+                <div class="small muted">Salary minus total expenses</div>
+              </div>
+              <div id="sim-sum-rapido-row" class="summary-row hidden">
+                <div class="summary-label">Rapido Earned</div>
+                <div id="sim-sum-rapido" class="summary-val val-yellow">0.00</div>
+                <div class="small muted">Tracked separately</div>
+              </div>
+              <div id="sim-sum-total-row" class="summary-row hidden">
+                <div class="summary-label">Total Balance</div>
+                <div id="sim-sum-total" class="summary-val val-green">0.00</div>
+                <div class="small muted">Balance + Rapido earned</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Access & Onboarding Guide -->
+    <section class="section grid-2">
+      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <h2>3. Steps for Friends &amp; Family (Users)</h2>
+        <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px;">
+          <li>Open <code>https://budget.kodetomates.in</code> and click <strong>Sign in with Google</strong>.</li>
+          <li>Approve the single permission (create &amp; update <code>budget.json</code> in your own Google Drive).</li>
+          <li>Enter monthly <strong>Salary</strong>, add <strong>Expenses</strong> (with optional Date &amp; EMI progress), and optionally switch on <strong>Rapido</strong> or <strong>Leave</strong>.</li>
+          <li>Click <strong>Save to Drive</strong>. Your browser keeps you signed in for ~1 hour across refreshes (and warns if you try to close with unsaved changes).</li>
+        </ol>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <h2>4. Sharing &amp; Google OAuth Access (Owner Guide)</h2>
+        <div class="user-box">
+          <div class="btn-group" style="justify-content:space-between;">
+            <strong>Testing Mode (Current)</strong>
+            <span class="pill amber">Up to 100 Test Users</span>
+          </div>
+          <p class="small muted">
+            In Google Cloud Console &rarr; <strong>Google Auth Platform &rarr; Audience &rarr; Test users</strong>, add your friends' or family's Gmail addresses. Only added emails can sign in while in Testing mode.
+          </p>
+        </div>
+        <div class="user-box">
+          <div class="btn-group" style="justify-content:space-between;">
+            <strong>In Production (Public Launch)</strong>
+            <span class="pill green">Open to Anyone</span>
+          </div>
+          <p class="small muted">
+            Fill Branding (Homepage + Privacy Policy for <code>kodetomates.in</code>) and click <strong>Publish App</strong>. Because <code>drive.file</code> is non-sensitive, no heavy CASA security audit is needed.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const demoUsers = {
+      alex: {
+        email: "alex@gmail.com",
+        activeMonth: "2026-12",
+        rapidoOverride: null,
+        leaveOpen: false,
+        dirty: false,
+        data: {
+          months: {
+            "2026-12": {
+              salary: 14500,
+              expenses: [
+                { id: "1", name: "Laptop", amount: 7000, status: "Paid", date: "2026-12-01", emi: { monthsPaid: 4, totalMonths: 8 } },
+                { id: "2", name: "For Home", amount: 3000, status: "Paid", date: "2026-12-01" },
+                { id: "3", name: "Petrol", amount: 540, status: "Pending", date: "2026-12-02" }
+              ],
+              rapidoEarnings: [
+                { id: "1", date: "2026-12-03", amount: 911, notes: "796+115" }
+              ],
+              leaves: [
+                { id: "1", type: "Permission", date: "2026-12-04", day: "Friday", hours: "2" }
+              ]
+            },
+            "2026-11": {
+              salary: 14500,
+              expenses: [
+                { id: "1", name: "Laptop", amount: 7000, status: "Paid", date: "2026-11-01", emi: { monthsPaid: 3, totalMonths: 8 } }
+              ],
+              rapidoEarnings: [],
+              leaves: []
+            }
+          }
+        }
+      },
+      priya: {
+        email: "priya@gmail.com",
+        activeMonth: "2026-12",
+        rapidoOverride: null,
+        leaveOpen: false,
+        dirty: false,
+        data: {
+          months: {
+            "2026-12": {
+              salary: 22000,
+              expenses: [
+                { id: "1", name: "House Rent", amount: 9500, status: "Paid", date: "2026-12-01" },
+                { id: "2", name: "Groceries", amount: 3200, status: "Pending", date: "2026-12-03" }
+              ],
+              rapidoEarnings: [],
+              leaves: []
+            }
+          }
+        }
+      }
+    };
+
+    let currentUserKey = "alex";
+    let showJson = false;
+
+    const el = (id) => document.getElementById(id);
+
+    function esc(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getWeekday(iso) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "—";
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" }).format(
+        new Date(Date.UTC(y, m - 1, d))
+      );
+    }
+
+    function parsePlus(raw) {
+      const s = raw.trim();
+      if (!s) return null;
+      const parts = s.split("+");
+      let total = 0;
+      for (const p of parts) {
+        const n = Number(p.trim());
+        if (!p.trim() || !Number.isFinite(n) || n < 0) return null;
+        total += n;
+      }
+      return { total: Math.round(total * 100) / 100, multi: parts.length > 1 };
+    }
+
+    function showToast(msg) {
+      el("sim-toast-msg").textContent = msg;
+      el("sim-toast").classList.remove("hidden");
+    }
+
+    function currentUser() {
+      return demoUsers[currentUserKey];
+    }
+
+    function currentMonth() {
+      const u = currentUser();
+      return u.data.months[u.activeMonth];
+    }
+
+    function isRapidoOn() {
+      const u = currentUser();
+      if (u.rapidoOverride !== null) return u.rapidoOverride;
+      return currentMonth().rapidoEarnings.length > 0;
+    }
+
+    function render() {
+      const u = currentUser();
+      const m = currentMonth();
+      const rapidoOn = isRapidoOn();
+      const leaveOn = u.leaveOpen;
+
+      el("user-btn-alex").classList.toggle("active", currentUserKey === "alex");
+      el("user-btn-priya").classList.toggle("active", currentUserKey === "priya");
+      el("sim-user-label").textContent = `Signed in as ${u.email} (own Drive budget.json)`;
+
+      const dirtyBadge = el("sim-dirty-badge");
+      dirtyBadge.textContent = u.dirty ? "Unsaved changes" : "Saved";
+      dirtyBadge.className = `pill ${u.dirty ? "amber" : "green"}`;
+
+      // Month options
+      const select = el("sim-month-select");
+      select.innerHTML = Object.keys(u.data.months)
+        .sort()
+        .reverse()
+        .map((k) => `<option value="${k}" ${k === u.activeMonth ? "selected" : ""}>${k}</option>`)
+        .join("");
+
+      // Toggles
+      const rSwitch = el("sim-rapido-switch");
+      rSwitch.setAttribute("aria-checked", String(rapidoOn));
+      el("sim-rapido-hint").textContent = rapidoOn
+        ? "ON · Shown below Expenses"
+        : "OFF · Hidden (data preserved)";
+
+      const lSwitch = el("sim-leave-switch");
+      lSwitch.setAttribute("aria-checked", String(leaveOn));
+      el("sim-leave-hint").textContent = leaveOn
+        ? "ON · Shown below"
+        : m.leaves.length > 0
+          ? `OFF · ${m.leaves.length} saved (click to show)`
+          : "OFF · Hidden";
+
+      el("sim-rapido-card").classList.toggle("hidden", !rapidoOn);
+      el("sim-leave-card").classList.toggle("hidden", !leaveOn);
+      el("sim-sum-rapido-row").classList.toggle("hidden", !rapidoOn);
+      el("sim-sum-total-row").classList.toggle("hidden", !rapidoOn);
+
+      // Default dates
+      el("sim-exp-date").value ||= `${u.activeMonth}-04`;
+      el("sim-rapido-date").value ||= `${u.activeMonth}-04`;
+      el("sim-leave-date").value ||= `${u.activeMonth}-04`;
+
+      // Expenses table
+      el("sim-exp-count").textContent = `${m.expenses.length} ${m.expenses.length === 1 ? "entry" : "entries"}`;
+      el("sim-exp-tbody").innerHTML =
+        m.expenses.length === 0
+          ? `<tr><td colspan="7" class="muted" style="text-align:center; padding:18px;">No expenses yet.</td></tr>`
+          : m.expenses
+              .map((exp) => {
+                const emiHtml = exp.emi
+                  ? `<div><strong>${exp.emi.monthsPaid} / ${exp.emi.totalMonths} paid</strong> · <span class="muted">Rem: ${((exp.emi.totalMonths - exp.emi.monthsPaid) * exp.amount).toFixed(2)}</span></div>
+                     <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, Math.round((exp.emi.monthsPaid / exp.emi.totalMonths) * 100))}%"></div></div>`
+                  : `<span class="muted">&mdash;</span>`;
+                return `
+                  <tr>
+                    <td class="muted">${esc(exp.id)}</td>
+                    <td><strong>${esc(exp.name)}</strong></td>
+                    <td class="num">${exp.amount.toFixed(2)}</td>
+                    <td><span class="pill ${exp.status === "Paid" ? "green" : "amber"}">${esc(exp.status)}</span></td>
+                    <td class="small muted">${esc(exp.date || "—")}</td>
+                    <td class="small">${emiHtml}</td>
+                    <td style="text-align:right;">
+                      <button type="button" class="btn ghost" style="color:var(--red-text);" onclick="deleteExpense('${esc(exp.id)}')">Delete</button>
+                    </td>
+                  </tr>`;
+              })
+              .join("");
+
+      // Rapido table
+      const rapidoTotal = m.rapidoEarnings.reduce((s, r) => s + r.amount, 0);
+      el("sim-rapido-count").textContent = `${m.rapidoEarnings.length} ${m.rapidoEarnings.length === 1 ? "entry" : "entries"}`;
+      el("sim-rapido-badge").textContent = `Total: ${rapidoTotal.toFixed(2)}`;
+      el("sim-rapido-tbody").innerHTML =
+        m.rapidoEarnings.length === 0
+          ? `<tr><td colspan="4" class="muted" style="text-align:center; padding:14px;">No Rapido earnings yet.</td></tr>`
+          : m.rapidoEarnings
+              .map(
+                (r) => `
+                  <tr>
+                    <td><strong>${esc(r.date)}</strong> <span class="small muted">(${esc(getWeekday(r.date))})</span></td>
+                    <td class="num">${r.amount.toFixed(2)}</td>
+                    <td class="muted">${r.notes ? esc(r.notes) : "&mdash;"}</td>
+                    <td style="text-align:right;">
+                      <button type="button" class="btn ghost" style="color:var(--red-text);" onclick="deleteRapido('${esc(r.id)}')">Delete</button>
+                    </td>
+                  </tr>`
+              )
+              .join("");
+
+      // Leave table
+      const leaveCnt = m.leaves.filter((l) => l.type === "Leave").length;
+      const permCnt = m.leaves.filter((l) => l.type === "Permission").length;
+      el("sim-leave-count").textContent = `${m.leaves.length} ${m.leaves.length === 1 ? "entry" : "entries"}`;
+      el("sim-leave-badge").textContent = `Leaves: ${leaveCnt} · Permissions: ${permCnt}`;
+      el("sim-leave-tbody").innerHTML =
+        m.leaves.length === 0
+          ? `<tr><td colspan="6" class="muted" style="text-align:center; padding:14px;">No leave notes yet.</td></tr>`
+          : m.leaves
+              .map(
+                (l) => `
+                  <tr>
+                    <td class="muted">${esc(l.id)}</td>
+                    <td><span class="pill ${l.type === "Leave" ? "red" : "blue"}">${esc(l.type)}</span></td>
+                    <td>${esc(l.date)}</td>
+                    <td>${esc(l.day)}</td>
+                    <td>${esc(l.hours || "Full day")}</td>
+                    <td style="text-align:right;">
+                      <button type="button" class="btn ghost" style="color:var(--red-text);" onclick="deleteLeave('${esc(l.id)}')">Delete</button>
+                    </td>
+                  </tr>`
+              )
+              .join("");
+
+      // Summary card
+      el("sim-salary-input").value = m.salary;
+      const totalExp = m.expenses.reduce((s, e) => s + e.amount, 0);
+      const emiRem = m.expenses.reduce(
+        (s, e) => s + (e.emi ? Math.max(0, e.emi.totalMonths - e.emi.monthsPaid) * e.amount : 0),
+        0
+      );
+      const balance = m.salary - totalExp;
+      const totalBal = balance + rapidoTotal;
+
+      el("sim-total-exp").textContent = totalExp.toFixed(2);
+      el("sim-emi-sub").textContent =
+        emiRem > 0
+          ? `${m.expenses.length} items · EMI remaining: ${emiRem.toFixed(2)}`
+          : `${m.expenses.length} items`;
+
+      const balEl = el("sim-balance");
+      balEl.textContent = balance.toFixed(2);
+      balEl.className = `summary-val ${balance < 0 ? "val-red" : "val-green"}`;
+
+      el("sim-sum-rapido").textContent = rapidoTotal.toFixed(2);
+      const totEl = el("sim-sum-total");
+      totEl.textContent = totalBal.toFixed(2);
+      totEl.className = `summary-val ${totalBal < 0 ? "val-red" : "val-green"}`;
+
+      if (showJson) {
+        el("sim-json-code").textContent = JSON.stringify(u.data, null, 2);
+      }
+    }
+
+    window.deleteExpense = (id) => {
+      const m = currentMonth();
+      m.expenses = m.expenses.filter((e) => e.id !== id);
+      currentUser().dirty = true;
+      render();
+    };
+
+    window.deleteRapido = (id) => {
+      const m = currentMonth();
+      m.rapidoEarnings = m.rapidoEarnings.filter((r) => r.id !== id);
+      currentUser().dirty = true;
+      render();
+    };
+
+    window.deleteLeave = (id) => {
+      const m = currentMonth();
+      m.leaves = m.leaves.filter((l) => l.id !== id);
+      currentUser().dirty = true;
+      render();
+    };
+
+    el("user-btn-alex").addEventListener("click", () => {
+      currentUserKey = "alex";
+      render();
+    });
+
+    el("user-btn-priya").addEventListener("click", () => {
+      currentUserKey = "priya";
+      render();
+    });
+
+    el("btn-toggle-json").addEventListener("click", () => {
+      showJson = !showJson;
+      el("sim-json-panel").classList.toggle("hidden", !showJson);
+      el("btn-toggle-json").textContent = showJson ? "Hide budget.json" : "View budget.json";
+      render();
+    });
+
+    el("sim-month-select").addEventListener("change", (e) => {
+      const u = currentUser();
+      u.activeMonth = e.target.value;
+      u.rapidoOverride = null;
+      u.leaveOpen = false;
+      render();
+    });
+
+    el("sim-rapido-switch").addEventListener("click", () => {
+      const u = currentUser();
+      u.rapidoOverride = !isRapidoOn();
+      render();
+    });
+
+    el("sim-leave-switch").addEventListener("click", () => {
+      const u = currentUser();
+      u.leaveOpen = !u.leaveOpen;
+      render();
+    });
+
+    el("sim-salary-input").addEventListener("input", (e) => {
+      const val = Number(e.target.value);
+      if (Number.isFinite(val) && val >= 0) {
+        currentMonth().salary = val;
+        currentUser().dirty = true;
+        render();
+      }
+    });
+
+    el("sim-exp-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = el("sim-exp-name").value.trim();
+      const amount = Number(el("sim-exp-amount").value || 0);
+      const date = el("sim-exp-date").value;
+      const status = el("sim-exp-status").value;
+      const emiRaw = el("sim-exp-emi").value.trim();
+      if (!name || !Number.isFinite(amount) || amount < 0) return;
+
+      const m = currentMonth();
+      const nextId = String(m.expenses.reduce((max, x) => Math.max(max, Number(x.id) || 0), 0) + 1);
+      const row = { id: nextId, name, amount, status, date };
+
+      if (/^\d+\s*\/\s*\d+$/.test(emiRaw)) {
+        const [paid, total] = emiRaw.split("/").map((n) => Math.trunc(Number(n)));
+        if (total >= 1 && paid >= 0 && paid <= total) {
+          row.emi = { monthsPaid: paid, totalMonths: total };
+        }
+      }
+
+      m.expenses.push(row);
+      currentUser().dirty = true;
+      el("sim-exp-name").value = "";
+      el("sim-exp-amount").value = "";
+      el("sim-exp-emi").value = "";
+      render();
+    });
+
+    el("sim-rapido-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const date = el("sim-rapido-date").value;
+      const rawAmt = el("sim-rapido-amt").value;
+      const parsed = parsePlus(rawAmt);
+      if (!date || !parsed) return;
+
+      const notes = el("sim-rapido-notes").value.trim() || (parsed.multi ? rawAmt.trim() : "");
+      const m = currentMonth();
+      const nextId = String(m.rapidoEarnings.reduce((max, x) => Math.max(max, Number(x.id) || 0), 0) + 1);
+      m.rapidoEarnings.push({ id: nextId, date, amount: parsed.total, notes });
+      currentUser().dirty = true;
+      el("sim-rapido-amt").value = "";
+      el("sim-rapido-notes").value = "";
+      render();
+    });
+
+    el("sim-leave-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const type = el("sim-leave-type").value;
+      const date = el("sim-leave-date").value;
+      const hours = el("sim-leave-hours").value.trim();
+      if (!date) return;
+
+      const m = currentMonth();
+      const nextId = String(m.leaves.reduce((max, x) => Math.max(max, Number(x.id) || 0), 0) + 1);
+      m.leaves.push({ id: nextId, type, date, day: getWeekday(date), hours });
+      currentUser().dirty = true;
+      el("sim-leave-hours").value = "";
+      render();
+    });
+
+    el("sim-btn-save").addEventListener("click", () => {
+      const u = currentUser();
+      u.dirty = false;
+      showToast(`Saved ${u.email}'s budget.json to ${u.email}'s private Google Drive.`);
+      render();
+    });
+
+    el("sim-btn-reload").addEventListener("click", () => {
+      showToast(`Reloaded budget.json from ${currentUser().email}'s Google Drive.`);
+    });
+
+    el("sim-btn-export").addEventListener("click", () => {
+      showJson = true;
+      el("sim-json-panel").classList.remove("hidden");
+      el("btn-toggle-json").textContent = "Hide budget.json";
+      showToast(`Previewing ${currentUser().email}'s exportable budget.json below.`);
+      render();
+    });
+
+    el("sim-toast-close").addEventListener("click", () => {
+      el("sim-toast").classList.add("hidden");
+    });
+
+    render();
+  </script>
+</body>
+</html>
