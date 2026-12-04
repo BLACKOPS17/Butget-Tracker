@@ -1,12 +1,73 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 // Hard constraint: keep this exact narrow scope so the app only accesses files it created.
 const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const AUTH_STORAGE_KEY = "budget_tracker_google_auth";
+
+interface StoredAuthSession {
+  token: string;
+  expiresAt: number;
+}
+
+function saveStoredToken(accessToken: string, expiresInSeconds?: number): void {
+  try {
+    const ttlSeconds =
+      typeof expiresInSeconds === "number" && Number.isFinite(expiresInSeconds)
+        ? expiresInSeconds
+        : 3600;
+    // Subtract a 60s safety buffer when TTL allows so nearly-expired tokens aren't restored
+    const effectiveTtl = ttlSeconds > 90 ? ttlSeconds - 60 : ttlSeconds;
+    const payload: StoredAuthSession = {
+      token: accessToken,
+      expiresAt: Date.now() + Math.max(0, effectiveTtl) * 1000,
+    };
+    window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage errors in restricted browser privacy modes
+  }
+}
+
+function readStoredToken(): string | null {
+  try {
+    const raw = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as Partial<StoredAuthSession>;
+    if (
+      typeof parsed.token !== "string" ||
+      parsed.token === "" ||
+      typeof parsed.expiresAt !== "number" ||
+      Date.now() >= parsed.expiresAt
+    ) {
+      window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      return null;
+    }
+
+    return parsed.token;
+  } catch {
+    return null;
+  }
+}
+
+function clearStoredToken(): void {
+  try {
+    window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 interface GoogleTokenResponse {
   access_token?: string;
+  expires_in?: number;
   error?: string;
   error_description?: string;
 }
@@ -56,7 +117,8 @@ export interface UseGoogleAuthResult {
 
 /**
  * Custom hook wrapping Google Identity Services (GIS) OAuth 2.0 token client.
- * Everything runs purely in the browser; the access token lives only in memory.
+ * Stores the short-lived (~1 hour) access token in tab-scoped sessionStorage
+ * so refreshing the page keeps you signed in until logout, expiry, or tab close.
  */
 export function useGoogleAuth(): UseGoogleAuthResult {
   const tokenClientRef = useRef<GoogleTokenClient | null>(null);
@@ -68,6 +130,16 @@ export function useGoogleAuth(): UseGoogleAuthResult {
 
   // Read the public client ID injected at build time from .env.local
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
+  // Restore a non-expired token from sessionStorage after hydration
+  useEffect(() => {
+    const saved = readStoredToken();
+    if (saved) {
+      startTransition(() => {
+        setToken(saved);
+      });
+    }
+  }, []);
 
   /**
    * Initializes the GIS token client once the external script is ready.
@@ -105,13 +177,13 @@ export function useGoogleAuth(): UseGoogleAuthResult {
           return;
         }
 
+        saveStoredToken(response.access_token, response.expires_in);
         setToken(response.access_token);
         setAuthError(null);
         setSessionExpired(false);
       },
       error_callback: (err) => {
         setIsSigningIn(false);
-        // Ignore silent popup closure only? No, let user know cleanly if popup was blocked/closed.
         if (err.type === "popup_failed_to_open") {
           setAuthError(
             "Sign-in popup was blocked by your browser. Please allow popups and try again."
@@ -141,7 +213,9 @@ export function useGoogleAuth(): UseGoogleAuthResult {
     }
 
     if (!tokenClientRef.current) {
-      setAuthError("Google Sign-In is still loading. Please try again in a moment.");
+      setAuthError(
+        "Google Sign-In is still loading. Please try again in a moment."
+      );
       return;
     }
 
@@ -152,7 +226,7 @@ export function useGoogleAuth(): UseGoogleAuthResult {
   }, [initGoogle]);
 
   /**
-   * Signs out locally and revokes the current short-lived access token when available.
+   * Signs out locally, clears sessionStorage, and revokes the access token when available.
    */
   const signOut = useCallback(() => {
     if (token && window.google?.accounts?.oauth2?.revoke) {
@@ -163,6 +237,7 @@ export function useGoogleAuth(): UseGoogleAuthResult {
       }
     }
 
+    clearStoredToken();
     setToken(null);
     setAuthError(null);
     setSessionExpired(false);
@@ -174,6 +249,7 @@ export function useGoogleAuth(): UseGoogleAuthResult {
    * Clears the stale token so the user is prompted with a friendly re-login message.
    */
   const handleSessionExpired = useCallback(() => {
+    clearStoredToken();
     setToken(null);
     setIsSigningIn(false);
     setSessionExpired(true);
