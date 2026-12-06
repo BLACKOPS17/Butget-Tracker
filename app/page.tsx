@@ -6,16 +6,20 @@ import { ExpenseTable } from "@/components/ExpenseTable";
 import { LeaveTrackerCard } from "@/components/LeaveTrackerCard";
 import { LoginButton } from "@/components/LoginButton";
 import { MobileBottomNav, MobileTab } from "@/components/MobileBottomNav";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { RapidoEarningsCard } from "@/components/RapidoEarningsCard";
 import { SummaryCard } from "@/components/SummaryCard";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { useTheme } from "@/hooks/useTheme";
 import {
   BudgetData,
   createEmptyMonthBudget,
   Expense,
   formatMonthLabel,
   getCurrentMonthKey,
+  getMonthTotals,
   getNextMonthKey,
   getTodayDateKey,
   isValidMonthKey,
@@ -26,6 +30,8 @@ import {
 } from "@/lib/budget";
 import {
   DriveApiError,
+  DriveUserProfile,
+  fetchDriveUserProfile,
   loadData,
   LoadBudgetResult,
   saveData,
@@ -63,15 +69,15 @@ function SidebarToggle({
   onToggle,
 }: SidebarToggleProps) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-3 dark:border-zinc-800/80">
+    <div className="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
       <div className="min-w-0">
         <label
           htmlFor={id}
-          className="block cursor-pointer text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+          className="block cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200"
         >
           {label}
         </label>
-        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{hint}</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>
       </div>
       <button
         id={id}
@@ -79,10 +85,10 @@ function SidebarToggle({
         role="switch"
         aria-checked={checked}
         onClick={onToggle}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 dark:focus:ring-offset-zinc-900 ${
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 dark:focus:ring-offset-slate-900 ${
           checked
             ? TOGGLE_ACCENT_CLASSES[accent]
-            : "border-zinc-300 bg-zinc-200 focus:ring-zinc-400 dark:border-zinc-700 dark:bg-zinc-800"
+            : "border-slate-300/80 bg-slate-300/60 focus:ring-slate-400 dark:border-white/15 dark:bg-white/12"
         }`}
       >
         <span
@@ -93,6 +99,12 @@ function SidebarToggle({
       </button>
     </div>
   );
+}
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export default function Home() {
@@ -111,6 +123,7 @@ export default function Home() {
   } = useGoogleAuth();
 
   const { canInstall, isStandalone, isIOS, promptInstall } = usePwaInstall();
+  const { isDark, mounted: themeMounted, toggleTheme } = useTheme();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -132,11 +145,24 @@ export default function Home() {
   const [isSaving, setIsSaving] = useState(false);
   const [driveError, setDriveError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<DriveUserProfile | null>(null);
+  const latestBudgetRef = useRef(budget);
+
+  useEffect(() => {
+    latestBudgetRef.current = budget;
+  }, [budget]);
 
   const monthKeys = useMemo(
     () => sortMonthKeysDesc(Object.keys(budget.months)),
     [budget.months]
   );
+
+  const budgetSizeLabel = useMemo(() => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify(budget, null, 2)
+    ).length;
+    return formatByteSize(bytes);
+  }, [budget]);
 
   const activeMonthKey =
     selectedMonth && budget.months[selectedMonth]
@@ -165,18 +191,14 @@ export default function Home() {
       ? "expenses"
       : mobileTab;
 
-  const activeExpensesTotal = activeMonthBudget.expenses.reduce(
-    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
-    0
-  );
-  const activeBalance =
-    (Number.isFinite(activeMonthBudget.salary) ? activeMonthBudget.salary : 0) -
-    activeExpensesTotal;
-  const activeRapidoTotal = activeMonthBudget.rapidoEarnings.reduce(
-    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
-    0
-  );
-  const activeTotalBalance = activeBalance + activeRapidoTotal;
+  const { balance: activeBalance, pendingExpenses: activePendingExpenses } =
+    getMonthTotals(
+      activeMonthBudget.salary,
+      activeMonthBudget.extra,
+      activeMonthBudget.expenses,
+      activeMonthBudget.rapidoEarnings,
+      showRapido
+    );
 
   const defaultRapidoDate =
     activeMonthKey && todayDateKey.startsWith(`${activeMonthKey}-`)
@@ -200,6 +222,7 @@ export default function Home() {
     setHasUnsavedChanges(false);
     setDriveError(null);
     setStatusMessage(null);
+    setUserProfile(null);
   }, []);
 
   const handleDriveFailure = useCallback(
@@ -274,13 +297,24 @@ export default function Home() {
       setMonthError(null);
 
       try {
-        const result = await loadData(accessToken);
-        if (!cancelled) {
-          applyDriveLoadResult(result);
+        const [budgetResult, profileResult] = await Promise.allSettled([
+          loadData(accessToken),
+          fetchDriveUserProfile(accessToken),
+        ]);
+
+        if (cancelled) return;
+
+        if (profileResult.status === "fulfilled") {
+          setUserProfile(profileResult.value);
         }
-      } catch (err) {
-        if (!cancelled) {
-          handleDriveFailure(err, "Failed to load budget.json.");
+
+        if (budgetResult.status === "fulfilled") {
+          applyDriveLoadResult(budgetResult.value);
+        } else {
+          handleDriveFailure(
+            budgetResult.reason,
+            "Failed to load budget.json."
+          );
         }
       } finally {
         if (!cancelled) {
@@ -328,10 +362,20 @@ export default function Home() {
     setMonthError(null);
 
     try {
-      const result = await loadData(token);
-      applyDriveLoadResult(result);
-    } catch (err) {
-      handleDriveFailure(err, "Failed to load budget.json.");
+      const [budgetResult, profileResult] = await Promise.allSettled([
+        loadData(token),
+        fetchDriveUserProfile(token),
+      ]);
+
+      if (profileResult.status === "fulfilled") {
+        setUserProfile(profileResult.value);
+      }
+
+      if (budgetResult.status === "fulfilled") {
+        applyDriveLoadResult(budgetResult.value);
+      } else {
+        handleDriveFailure(budgetResult.reason, "Failed to load budget.json.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -366,7 +410,7 @@ export default function Home() {
     setStatusMessage(null);
   }
 
-  function handleSalaryChange(salary: number) {
+  function updateActiveMonthCash(patch: { salary?: number; extra?: number }) {
     if (!activeMonthKey) return;
     setBudget((prev) => {
       const current = prev.months[activeMonthKey] ?? createEmptyMonthBudget();
@@ -374,7 +418,7 @@ export default function Home() {
         ...prev,
         months: {
           ...prev.months,
-          [activeMonthKey]: { ...current, salary },
+          [activeMonthKey]: { ...current, ...patch },
         },
       };
     });
@@ -408,6 +452,38 @@ export default function Home() {
     });
     setHasUnsavedChanges(true);
     setStatusMessage(null);
+  }
+
+  function handleAddExpensesBulk(newExpenses: Omit<Expense, "id">[]) {
+    if (!activeMonthKey || newExpenses.length === 0) return;
+    setBudget((prev) => {
+      const current = prev.months[activeMonthKey] ?? createEmptyMonthBudget();
+      const nextNumericId =
+        current.expenses.reduce((max, item) => {
+          const num = Number(item.id);
+          return Number.isInteger(num) && num > max ? num : max;
+        }, 0) + 1;
+
+      const itemsWithIds: Expense[] = newExpenses.map((expense, index) => ({
+        id: String(nextNumericId + index),
+        ...expense,
+      }));
+
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [activeMonthKey]: {
+            ...current,
+            expenses: [...current.expenses, ...itemsWithIds],
+          },
+        },
+      };
+    });
+    setHasUnsavedChanges(true);
+    setStatusMessage(
+      `Added ${newExpenses.length} ${newExpenses.length === 1 ? "expense" : "expenses"} to ${formatMonthLabel(activeMonthKey)}. Click "Save to Drive" to sync.`
+    );
   }
 
   function handleUpdateExpense(id: string, updated: Partial<Expense>) {
@@ -588,7 +664,7 @@ export default function Home() {
     setStatusMessage(null);
   }
 
-  async function handleSave() {
+  const handleSave = useCallback(async () => {
     if (!token) return;
 
     if (validationErrors.length > 0) {
@@ -598,21 +674,54 @@ export default function Home() {
       return;
     }
 
+    const snapshot = budget;
     setIsSaving(true);
     setDriveError(null);
     setStatusMessage(null);
 
     try {
-      const result = await saveData(token, budget, driveFileId);
+      const result = await saveData(token, snapshot, driveFileId);
       setDriveFileId(result.fileId);
-      setHasUnsavedChanges(false);
-      setStatusMessage("Saved to Google Drive (budget.json).");
+      if (latestBudgetRef.current === snapshot) {
+        setHasUnsavedChanges(false);
+        setStatusMessage("Saved to Google Drive (budget.json).");
+      }
     } catch (err) {
       handleDriveFailure(err, "Failed to save budget.json.");
     } finally {
       setIsSaving(false);
     }
-  }
+  }, [token, validationErrors, budget, driveFileId, handleDriveFailure]);
+
+  // Auto-save to Google Drive shortly after any valid change (debounced).
+  useEffect(() => {
+    if (
+      !token ||
+      !hasUnsavedChanges ||
+      isLoading ||
+      isSaving ||
+      monthKeys.length === 0 ||
+      validationErrors.length > 0 ||
+      driveError
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void handleSave();
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    token,
+    hasUnsavedChanges,
+    isLoading,
+    isSaving,
+    monthKeys.length,
+    validationErrors.length,
+    driveError,
+    handleSave,
+  ]);
 
   async function handleImportJson(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -660,7 +769,17 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="relative isolate min-h-screen text-slate-900 dark:text-slate-100">
+      {/* Ambient background glow mesh so frosted glass cards have soft depth */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#eef3fb] transition-colors duration-300 dark:bg-[#070b14]"
+      >
+        <div className="absolute -left-24 -top-28 h-80 w-80 rounded-full bg-emerald-400/25 blur-3xl dark:bg-emerald-500/18 sm:h-[28rem] sm:w-[28rem]" />
+        <div className="absolute -right-20 top-16 h-80 w-80 rounded-full bg-sky-400/25 blur-3xl dark:bg-blue-500/20 sm:h-[28rem] sm:w-[28rem]" />
+        <div className="absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-amber-300/20 blur-3xl dark:bg-indigo-500/16 sm:h-96 sm:w-96" />
+      </div>
+
       <Script
         src="https://accounts.google.com/gsi/client"
         strategy="afterInteractive"
@@ -668,8 +787,8 @@ export default function Home() {
         onError={handleScriptError}
       />
 
-      {/* Sticky minimal top bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
+      {/* Sticky minimal glass top bar */}
+      <header className="glass-header sticky top-0 z-30">
         <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
@@ -677,10 +796,10 @@ export default function Home() {
             </h1>
             {token && !isLoading && monthKeys.length > 0 && (
               <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm ${
                   hasUnsavedChanges
-                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    ? "bg-amber-500/15 text-amber-800 ring-1 ring-amber-500/25 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-400/25"
+                    : "bg-emerald-500/15 text-emerald-800 ring-1 ring-emerald-500/25 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-emerald-400/25"
                 }`}
               >
                 <span
@@ -696,6 +815,17 @@ export default function Home() {
                 </span>
               </span>
             )}
+            {token && !isLoading && monthKeys.length > 0 && (
+              <span
+                title="Current size of budget.json in Google Drive"
+                className="inline-flex shrink-0 items-center rounded-full bg-slate-500/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-600 ring-1 ring-slate-400/25 dark:bg-white/10 dark:text-slate-300 dark:ring-white/15"
+              >
+                <span className="hidden sm:inline">
+                  budget.json · {budgetSizeLabel}
+                </span>
+                <span className="sm:hidden">{budgetSizeLabel}</span>
+              </span>
+            )}
           </div>
 
           <input
@@ -706,20 +836,38 @@ export default function Home() {
             className="hidden"
           />
 
-          {/* Compact Mobile Header Action (< md) */}
+          {/* Compact Mobile Header Actions (< md) */}
           <div className="flex shrink-0 items-center gap-2 md:hidden">
+            <ThemeToggle compact />
             {token ? (
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving || isLoading || monthKeys.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSaving && (
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                )}
-                {isSaving ? "Saving..." : "Save"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving || isLoading || monthKeys.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-1.5 text-xs font-medium text-white shadow-sm shadow-emerald-600/25 backdrop-blur-sm transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSaving && (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  )}
+                  {isSaving ? "Saving..." : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileTab("more")}
+                  title={
+                    userProfile
+                      ? [userProfile.displayName, userProfile.emailAddress]
+                          .filter(Boolean)
+                          .join(" — ")
+                      : "Account & Tools"
+                  }
+                  aria-label="Open Google account and tools"
+                  className="rounded-full p-0.5 transition active:scale-95"
+                >
+                  <ProfileAvatar user={userProfile} size={28} />
+                </button>
+              </>
             ) : (
               <LoginButton
                 isSignedIn={false}
@@ -733,11 +881,12 @@ export default function Home() {
 
           {/* Full Desktop Header Actions (>= md) */}
           <div className="hidden flex-wrap items-center gap-2 md:flex">
+            <ThemeToggle />
             {canInstall && !isStandalone && (
               <button
                 type="button"
                 onClick={() => void promptInstall()}
-                className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="glass-button rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition dark:text-slate-200"
               >
                 Install App
               </button>
@@ -748,7 +897,7 @@ export default function Home() {
                   type="button"
                   onClick={() => void reloadFromDrive(true)}
                   disabled={isLoading || isSaving}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white/60 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   {isLoading ? "Loading..." : "Reload"}
                 </button>
@@ -756,7 +905,7 @@ export default function Home() {
                   type="button"
                   onClick={() => downloadBudgetJson(budget)}
                   disabled={isLoading || monthKeys.length === 0}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white/60 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   Export JSON
                 </button>
@@ -764,7 +913,7 @@ export default function Home() {
                   type="button"
                   onClick={() => downloadBudgetCsv(budget)}
                   disabled={isLoading || monthKeys.length === 0}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white/60 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   Export CSV
                 </button>
@@ -772,7 +921,7 @@ export default function Home() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isLoading}
-                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white/60 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   Import JSON
                 </button>
@@ -780,7 +929,7 @@ export default function Home() {
                   type="button"
                   onClick={handleSave}
                   disabled={isSaving || isLoading || monthKeys.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/90 px-3 py-1.5 text-xs font-medium text-white shadow-sm shadow-emerald-600/25 backdrop-blur-sm transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving && (
                     <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -793,6 +942,7 @@ export default function Home() {
               isSignedIn={Boolean(token)}
               isReady={isReady}
               isSigningIn={isSigningIn}
+              user={userProfile}
               onSignIn={signIn}
               onSignOut={handleSignOut}
             />
@@ -804,10 +954,10 @@ export default function Home() {
         {authError && (
           <div
             role="alert"
-            className={`flex items-center justify-between gap-3 rounded-lg border p-3 text-sm ${
+            className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-sm backdrop-blur-md ${
               sessionExpired
-                ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
-                : "border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+                ? "border-amber-400/40 bg-amber-500/12 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200"
+                : "border-red-400/40 bg-red-500/12 text-red-800 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300"
             }`}
           >
             <span>{authError}</span>
@@ -824,7 +974,7 @@ export default function Home() {
         {driveError && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/40 bg-red-500/12 p-3 text-sm text-red-800 backdrop-blur-md dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300"
           >
             <span>{driveError}</span>
             <div className="flex items-center gap-3">
@@ -849,7 +999,7 @@ export default function Home() {
         )}
 
         {statusMessage && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/40 bg-emerald-500/12 p-3 text-sm text-emerald-800 backdrop-blur-md dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300">
             <span>{statusMessage}</span>
             <button
               type="button"
@@ -862,15 +1012,15 @@ export default function Home() {
         )}
 
         {!token ? (
-          <section className="mx-auto mt-8 w-full max-w-lg rounded-xl border border-zinc-200/90 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
+          <section className="glass-surface mx-auto mt-8 w-full max-w-lg rounded-2xl p-8 text-center">
             <h2 className="text-lg font-semibold">
               {sessionExpired
                 ? "Your Google session expired"
                 : "Sign in to manage your budget"}
             </h2>
-            <p className="mx-auto mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="mx-auto mt-2 text-sm text-slate-600 dark:text-slate-300">
               Your data stays inside{" "}
-              <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">
+              <code className="rounded bg-white/70 px-1.5 py-0.5 font-mono text-xs ring-1 ring-slate-200/80 dark:bg-white/10 dark:ring-white/10">
                 budget.json
               </code>{" "}
               in your personal Google Drive. No backend server or database is
@@ -888,7 +1038,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => void promptInstall()}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  className="glass-button rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-700 transition dark:text-slate-200"
                 >
                   Install App
                 </button>
@@ -896,32 +1046,37 @@ export default function Home() {
             </div>
           </section>
         ) : isLoading ? (
-          <section className="flex flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200/90 bg-white p-10 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+          <section className="glass-surface flex flex-col items-center justify-center gap-3 rounded-2xl p-10 text-center text-sm text-slate-600 dark:text-slate-300">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
             <span>Loading budget.json from your Google Drive...</span>
           </section>
         ) : monthKeys.length === 0 ? (
-          <section className="rounded-xl border border-zinc-200/90 bg-white p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+          <section className="glass-surface rounded-2xl p-8 text-center text-sm text-slate-600 dark:text-slate-300">
             Could not load budget months. Click Reload above to try again.
           </section>
         ) : (
           <>
             {/* Mobile Quick Balance Strip (< md) */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200/90 bg-white px-3.5 py-2.5 text-xs md:hidden dark:border-zinc-800 dark:bg-zinc-900">
-              <span className="font-medium text-zinc-500 dark:text-zinc-400">
+            <div className="glass-surface flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs md:hidden">
+              <span className="font-medium text-slate-600 dark:text-slate-300">
                 {formatMonthLabel(activeMonthKey)}
               </span>
-              <span
-                className={`font-bold tabular-nums ${
-                  (showRapido ? activeTotalBalance : activeBalance) < 0
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-emerald-600 dark:text-emerald-400"
-                }`}
-              >
-                {showRapido
-                  ? `Total: ${activeTotalBalance.toFixed(2)}`
-                  : `Balance: ${activeBalance.toFixed(2)}`}
-              </span>
+              <div className="flex items-center gap-2.5">
+                {activePendingExpenses > 0 && (
+                  <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                    {`Pending: ${activePendingExpenses.toFixed(2)}`}
+                  </span>
+                )}
+                <span
+                  className={`font-bold tabular-nums ${
+                    activeBalance < 0
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  {`Balance: ${activeBalance.toFixed(2)}`}
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -939,6 +1094,7 @@ export default function Home() {
                     expenses={activeMonthBudget.expenses}
                     defaultDate={defaultRapidoDate}
                     onAddExpense={handleAddExpense}
+                    onAddExpensesBulk={handleAddExpensesBulk}
                     onUpdateExpense={handleUpdateExpense}
                     onDeleteExpense={handleDeleteExpense}
                   />
@@ -982,20 +1138,34 @@ export default function Home() {
 
                 {/* Mobile More / Drive Tools View (< md) */}
                 {effectiveMobileTab === "more" && (
-                  <section className="divide-y divide-zinc-200/80 rounded-xl border border-zinc-200/90 bg-white dark:divide-zinc-800/80 dark:border-zinc-800 dark:bg-zinc-900 md:hidden">
+                  <section className="glass-surface divide-y divide-slate-200/60 overflow-hidden rounded-2xl dark:divide-white/10 md:hidden">
                     <div className="p-4">
-                      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         Drive &amp; Backup Tools
                       </h2>
-                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                        Manage your Google Drive budget.json and backups
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Manage your Google Drive budget.json and appearance
                       </p>
                     </div>
                     <button
                       type="button"
+                      onClick={toggleTheme}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-slate-800 transition hover:bg-white/45 dark:text-slate-200 dark:hover:bg-white/[0.05]"
+                    >
+                      <span>Appearance</span>
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        {themeMounted
+                          ? isDark
+                            ? "Dark · Switch to Light"
+                            : "Light · Switch to Dark"
+                          : "Theme"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void reloadFromDrive(true)}
                       disabled={isLoading || isSaving}
-                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-slate-800 transition hover:bg-white/45 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/[0.05]"
                     >
                       <span>Reload from Google Drive</span>
                       <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -1006,9 +1176,14 @@ export default function Home() {
                       type="button"
                       onClick={() => downloadBudgetJson(budget)}
                       disabled={isLoading || monthKeys.length === 0}
-                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-slate-800 transition hover:bg-white/45 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/[0.05]"
                     >
-                      <span>Export backup (.json)</span>
+                      <span>
+                        Export backup (.json)
+                        <span className="ml-1.5 font-mono text-xs font-normal text-slate-500 dark:text-slate-400">
+                          ({budgetSizeLabel})
+                        </span>
+                      </span>
                       <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
                         Export JSON
                       </span>
@@ -1017,7 +1192,7 @@ export default function Home() {
                       type="button"
                       onClick={() => downloadBudgetCsv(budget)}
                       disabled={isLoading || monthKeys.length === 0}
-                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-slate-800 transition hover:bg-white/45 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/[0.05]"
                     >
                       <span>Export spreadsheet (.csv)</span>
                       <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -1028,7 +1203,7 @@ export default function Home() {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isLoading}
-                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 dark:text-zinc-200 dark:hover:bg-zinc-800/50"
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-slate-800 transition hover:bg-white/45 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/[0.05]"
                     >
                       <span>Import backup (.json)</span>
                       <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -1039,14 +1214,14 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => void promptInstall()}
-                        className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+                        className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-medium text-emerald-700 transition hover:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
                       >
                         <span>Install Budget Tracker App</span>
                         <span className="text-xs font-semibold">Install</span>
                       </button>
                     )}
                     {isIOS && !isStandalone && (
-                      <div className="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400">
+                      <div className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                         iPhone tip: Tap Safari <strong>Share</strong> &rarr;{" "}
                         <strong>Add to Home Screen</strong> to save an app icon.
                       </div>
@@ -1054,10 +1229,24 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-red-500/10 dark:hover:bg-red-500/15"
                     >
-                      <span>Google Account</span>
-                      <span>Sign out</span>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <ProfileAvatar user={userProfile} size={34} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {userProfile?.displayName || "Google Account"}
+                          </span>
+                          {userProfile?.emailAddress && (
+                            <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                              {userProfile.emailAddress}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold text-red-600 dark:text-red-400">
+                        Sign out
+                      </span>
                     </button>
                   </section>
                 )}
@@ -1073,12 +1262,12 @@ export default function Home() {
               >
               <section
                 aria-label="Month Selection"
-                className="space-y-3 rounded-xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+                className="glass-surface space-y-3 rounded-2xl p-4"
               >
                 <div>
                   <label
                     htmlFor="month-select"
-                    className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                    className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400"
                   >
                     Active Month
                   </label>
@@ -1089,7 +1278,7 @@ export default function Home() {
                       setSelectedMonth(e.target.value);
                       setMonthError(null);
                     }}
-                    className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-medium text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="glass-input w-full rounded-xl px-3 py-2 text-sm font-medium"
                   >
                     {monthKeys.map((monthKey) => (
                       <option key={monthKey} value={monthKey}>
@@ -1101,11 +1290,11 @@ export default function Home() {
 
                 <form
                   onSubmit={handleAddMonth}
-                  className="border-t border-zinc-200/80 pt-3 dark:border-zinc-800/80"
+                  className="border-t border-slate-200/70 pt-3 dark:border-white/10"
                 >
                   <label
                     htmlFor="add-month-input"
-                    className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                    className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400"
                   >
                     New Month
                   </label>
@@ -1118,11 +1307,11 @@ export default function Home() {
                         setNewMonthInput(e.target.value);
                         setMonthError(null);
                       }}
-                      className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="glass-input min-w-0 flex-1 rounded-xl px-2.5 py-1.5 text-sm"
                     />
                     <button
                       type="submit"
-                      className="shrink-0 rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                      className="glass-button shrink-0 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800 transition dark:text-slate-100"
                     >
                       Add month
                     </button>
@@ -1178,10 +1367,12 @@ export default function Home() {
               <SummaryCard
                 key={`summary-${activeMonthKey}`}
                 salary={activeMonthBudget.salary}
+                extra={activeMonthBudget.extra}
                 expenses={activeMonthBudget.expenses}
                 rapidoEarnings={activeMonthBudget.rapidoEarnings}
                 showRapido={showRapido}
-                onSalaryChange={handleSalaryChange}
+                onSalaryChange={(salary) => updateActiveMonthCash({ salary })}
+                onExtraChange={(extra) => updateActiveMonthCash({ extra })}
               />
             </aside>
           </div>

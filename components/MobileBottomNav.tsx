@@ -136,16 +136,16 @@ export function MobileBottomNav({
     <div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] md:hidden">
       <nav
         aria-label="Mobile Navigation"
-        className="pointer-events-auto mx-auto flex max-w-md items-center justify-around gap-1 rounded-2xl border border-zinc-200/90 bg-white/95 px-1.5 py-1.5 shadow-lg backdrop-blur-md dark:border-zinc-800/90 dark:bg-zinc-900/95"
+        className="glass-dock pointer-events-auto mx-auto flex max-w-md items-center justify-around gap-1 rounded-2xl px-1.5 py-1.5"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const activeClasses =
             tab.accent === "yellow"
-              ? "bg-yellow-100/80 text-amber-800 dark:bg-yellow-950/60 dark:text-yellow-300"
+              ? "bg-amber-400/25 text-amber-900 ring-1 ring-amber-400/40 dark:bg-amber-400/20 dark:text-yellow-300 dark:ring-amber-300/30"
               : tab.accent === "red"
-                ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
-                : "bg-zinc-100 text-blue-600 dark:bg-zinc-800 dark:text-blue-400";
+                ? "bg-rose-500/15 text-rose-700 ring-1 ring-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-rose-400/30"
+                : "bg-white/80 text-blue-600 shadow-sm ring-1 ring-white/80 dark:bg-white/12 dark:text-blue-300 dark:ring-white/15";
 
           return (
             <button
@@ -156,7 +156,7 @@ export function MobileBottomNav({
               className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition ${
                 isActive
                   ? activeClasses
-                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               }`}
             >
               {tab.accent === "yellow" && (

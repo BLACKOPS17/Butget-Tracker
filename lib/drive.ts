@@ -5,6 +5,7 @@ import {
   migrateBudgetData,
 } from "@/lib/budget";
 
+const DRIVE_ABOUT_API = "https://www.googleapis.com/drive/v3/about";
 const DRIVE_FILES_API = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
 const BUDGET_FILE_NAME = "budget.json";
@@ -32,6 +33,62 @@ export interface LoadBudgetResult {
 
 export interface SaveBudgetResult {
   fileId: string;
+}
+
+export interface DriveUserProfile {
+  displayName: string;
+  emailAddress: string;
+  photoLink?: string;
+}
+
+/**
+ * Fetches the signed-in user's Google name, email, and photo via Drive's
+ * `about.get` endpoint (compatible with the narrow `drive.file` scope).
+ */
+export async function fetchDriveUserProfile(
+  token: string
+): Promise<DriveUserProfile | null> {
+  const params = new URLSearchParams({
+    fields: "user(displayName,emailAddress,photoLink)",
+  });
+
+  const response = await fetch(`${DRIVE_ABOUT_API}?${params.toString()}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  await ensureDriveOk(response, "load Google profile");
+
+  const payload = (await response.json()) as {
+    user?: {
+      displayName?: string;
+      emailAddress?: string;
+      photoLink?: string;
+    };
+  };
+
+  const user = payload.user;
+  if (!user) return null;
+
+  const emailAddress = user.emailAddress?.trim() ?? "";
+  const rawName = user.displayName?.trim() ?? "";
+  const displayName =
+    rawName || (emailAddress ? emailAddress.split("@")[0] : "Google User");
+
+  const rawPhoto = user.photoLink?.trim();
+  const photoLink = rawPhoto
+    ? rawPhoto.startsWith("//")
+      ? `https:${rawPhoto}`
+      : rawPhoto
+    : undefined;
+
+  return {
+    displayName,
+    emailAddress,
+    photoLink,
+  };
 }
 
 /**

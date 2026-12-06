@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   DEFAULT_EXPENSE_STATUSES,
   Expense,
@@ -8,11 +8,32 @@ import {
   getEmiRemainingAmount,
   validateExpense,
 } from "@/lib/budget";
+import { parsePastedSheetExpenses } from "@/lib/exportImport";
+
+const DEC_SHEET_SAMPLE = [
+  "ID\tFOR\tAMOUNT\tSTATUS\tNOTES\tDate",
+  "1\tSnacks (Home)\t65\tCompleted\t\t12/1/2026",
+  "2\tMaggie\t30\tCompleted\t\t12/1/2026",
+  "3\tFor Home\t3000\tCompleted\t\t12/1/2026",
+  "4\tEMI Lap\t6875\tCompleted\t\t12/1/2026",
+  "5\tfor Gold Loan\t5450\tCompleted\t\t12/1/2026",
+  "5\tChicken (Home)\t250\tCompleted\t\t12/1/2026",
+  "6\ttea & snacks\t35\tCompleted\t\t12/2/2026",
+  "7\tLunch\t120\tCompleted\t\t12/2/2026",
+  "8\ttea & snacks with team\t90\tCompleted\t\t12/2/2026",
+  "9\tPetrol\t540\tCompleted\t\t12/2/2026",
+  "10\tElani (Rapido)\t30\tCompleted\t\t12/3/2026",
+  "11\tSnacks\t40\tCompleted\t\t12/3/2026",
+  "12\tOnion For ( Home )\t30\tCompleted\t\t12/3/2026",
+  "13\tSnacks\t20\tCompleted\t\t12/4/2026",
+  "14\tChicken (Home)\t200\tCompleted\t\t12/4/2026",
+].join("\n");
 
 interface ExpenseTableProps {
   expenses: Expense[];
   defaultDate: string;
   onAddExpense: (expense: Omit<Expense, "id">) => void;
+  onAddExpensesBulk: (expenses: Omit<Expense, "id">[]) => void;
   onUpdateExpense: (id: string, updated: Partial<Expense>) => void;
   onDeleteExpense: (id: string) => void;
 }
@@ -26,6 +47,17 @@ interface ExpenseDraft {
   hasEmi: boolean;
   monthsPaid: string;
   totalMonths: string;
+}
+
+type ExpenseCategory = "petrol" | "home" | "rapido" | null;
+type ExpenseCategoryFilter = "all" | "petrol" | "home" | "rapido";
+
+function getExpenseCategory(name: string): ExpenseCategory {
+  const lower = name.toLowerCase();
+  if (lower.includes("petrol")) return "petrol";
+  if (lower.includes("home")) return "home";
+  if (lower.includes("rapido")) return "rapido";
+  return null;
 }
 
 function createEmptyDraft(defaultDate: string): ExpenseDraft {
@@ -130,14 +162,14 @@ function StatusBadge({ status }: { status: string }) {
   const normalized = status.trim().toLowerCase();
   const tone =
     normalized === "paid"
-      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+      ? "bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/25 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-emerald-400/25"
       : normalized === "pending"
-        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-        : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+        ? "bg-amber-500/15 text-amber-800 ring-1 ring-amber-500/25 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-400/25"
+        : "bg-slate-500/15 text-slate-700 ring-1 ring-slate-500/20 dark:bg-white/10 dark:text-slate-300 dark:ring-white/15";
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium backdrop-blur-sm ${tone}`}
     >
       {status}
     </span>
@@ -173,9 +205,9 @@ function EmiProgressView({
         </span>
       </div>
       <div className="flex items-center gap-2">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/12">
           <div
-            className="h-full rounded-full bg-blue-600 transition-all dark:bg-blue-500"
+            className="h-full rounded-full bg-blue-600 transition-all dark:bg-blue-400"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -183,7 +215,7 @@ function EmiProgressView({
           <button
             type="button"
             onClick={onIncrement}
-            className="rounded border border-zinc-300 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="glass-button rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-700 transition dark:text-slate-200"
             title="Record one more EMI installment paid"
           >
             +1
@@ -221,21 +253,169 @@ function EmiDraftInputs({
             min={0}
             value={draft.monthsPaid}
             onChange={(e) => onChange({ monthsPaid: e.target.value })}
-            className="w-14 rounded border border-zinc-300 bg-white px-2 py-1 text-center text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+            className="glass-input w-14 rounded-lg px-2 py-1 text-center"
           />
-          <span className="text-zinc-400">/</span>
+          <span className="text-slate-400">/</span>
           <input
             type="number"
             aria-label="EMI total months"
             min={1}
             value={draft.totalMonths}
             onChange={(e) => onChange({ totalMonths: e.target.value })}
-            className="w-14 rounded border border-zinc-300 bg-white px-2 py-1 text-center text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+            className="glass-input w-14 rounded-lg px-2 py-1 text-center"
           />
-          <span className="text-zinc-500 dark:text-zinc-400">months</span>
+          <span className="text-slate-500 dark:text-slate-400">months</span>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Shared Add Expense form used by both the desktop inline panel and mobile modal.
+ */
+function AddExpenseForm({
+  idPrefix,
+  draft,
+  error,
+  onChange,
+  onSubmit,
+  onCancel,
+  className,
+}: {
+  idPrefix: string;
+  draft: ExpenseDraft;
+  error: string | null;
+  onChange: (patch: Partial<ExpenseDraft>) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onCancel?: () => void;
+  className?: string;
+}) {
+  return (
+    <form onSubmit={onSubmit} noValidate className={className}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-12">
+        <div className="md:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-name`}
+            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
+          >
+            For <span className="text-red-500">*</span>
+          </label>
+          <input
+            id={`${idPrefix}-name`}
+            type="text"
+            placeholder="e.g. Rent, Laptop EMI"
+            value={draft.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-amount`}
+            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
+          >
+            Amount
+          </label>
+          <input
+            id={`${idPrefix}-amount`}
+            type="number"
+            min={0}
+            step="0.01"
+            placeholder="0.00"
+            value={draft.amount}
+            onChange={(e) => onChange({ amount: e.target.value })}
+            className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-date`}
+            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
+          >
+            Date
+          </label>
+          <input
+            id={`${idPrefix}-date`}
+            type="date"
+            value={draft.date}
+            onChange={(e) => onChange({ date: e.target.value })}
+            className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-status`}
+            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
+          >
+            Status
+          </label>
+          <select
+            id={`${idPrefix}-status`}
+            value={draft.status}
+            onChange={(e) => onChange({ status: e.target.value })}
+            className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
+          >
+            {DEFAULT_EXPENSE_STATUSES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="sm:col-span-2 md:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-notes`}
+            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
+          >
+            Notes
+          </label>
+          <input
+            id={`${idPrefix}-notes`}
+            type="text"
+            placeholder="Optional notes"
+            value={draft.notes}
+            onChange={(e) => onChange({ notes: e.target.value })}
+            className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-2.5 dark:border-white/10">
+        <EmiDraftInputs draft={draft} onChange={onChange} />
+
+        <div className="ml-auto flex items-center gap-2">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="glass-button rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-700 transition dark:text-slate-200"
+            >
+              Cancel
+            </button>
+          )}
+          <button
+            type="submit"
+            className="rounded-lg bg-blue-600/90 px-4 py-1.5 text-sm font-medium text-white shadow-sm shadow-blue-600/25 backdrop-blur-sm transition hover:bg-blue-600"
+          >
+            Add Expense
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <p
+          role="alert"
+          className="text-xs font-medium text-red-600 dark:text-red-400"
+        >
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -247,6 +427,7 @@ export function ExpenseTable({
   expenses,
   defaultDate,
   onAddExpense,
+  onAddExpensesBulk,
   onUpdateExpense,
   onDeleteExpense,
 }: ExpenseTableProps) {
@@ -260,6 +441,76 @@ export function ExpenseTable({
     createEmptyDraft(defaultDate)
   );
   const [editError, setEditError] = useState<string | null>(null);
+
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [showMobileAddModal, setShowMobileAddModal] = useState(false);
+  const [pendingDeleteExpense, setPendingDeleteExpense] =
+    useState<Expense | null>(null);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [categoryFilter, setCategoryFilter] =
+    useState<ExpenseCategoryFilter>("all");
+
+  const categoryStats = useMemo(() => {
+    let allTotal = 0;
+    let petrolCount = 0;
+    let petrolTotal = 0;
+    let homeCount = 0;
+    let homeTotal = 0;
+    let rapidoCount = 0;
+    let rapidoTotal = 0;
+
+    for (const item of expenses) {
+      const amount = Number.isFinite(item.amount) ? item.amount : 0;
+      allTotal += amount;
+      const category = getExpenseCategory(item.name);
+      if (category === "petrol") {
+        petrolCount += 1;
+        petrolTotal += amount;
+      } else if (category === "home") {
+        homeCount += 1;
+        homeTotal += amount;
+      } else if (category === "rapido") {
+        rapidoCount += 1;
+        rapidoTotal += amount;
+      }
+    }
+
+    return {
+      allCount: expenses.length,
+      allTotal,
+      petrolCount,
+      petrolTotal,
+      homeCount,
+      homeTotal,
+      rapidoCount,
+      rapidoTotal,
+    };
+  }, [expenses]);
+
+  const filteredExpenses = useMemo(() => {
+    if (categoryFilter === "all") return expenses;
+    return expenses.filter(
+      (item) => getExpenseCategory(item.name) === categoryFilter
+    );
+  }, [expenses, categoryFilter]);
+
+  const parsedBulk = useMemo(
+    () => parsePastedSheetExpenses(bulkText, defaultDate),
+    [bulkText, defaultDate]
+  );
+
+  const bulkTotalAmount = useMemo(
+    () => parsedBulk.expenses.reduce((sum, item) => sum + item.amount, 0),
+    [parsedBulk.expenses]
+  );
+
+  function handleConfirmBulkAdd() {
+    if (parsedBulk.expenses.length === 0) return;
+    onAddExpensesBulk(parsedBulk.expenses);
+    setBulkText("");
+    setShowBulkModal(false);
+  }
 
   function updateAddDraft(patch: Partial<ExpenseDraft>) {
     setAddDraft((prev) => ({ ...prev, ...patch }));
@@ -282,6 +533,7 @@ export function ExpenseTable({
     setAddError(null);
     onAddExpense(result.value);
     setAddDraft(createEmptyDraft(addDraft.date || defaultDate));
+    setShowMobileAddModal(false);
   }
 
   function startEditing(expense: Expense) {
@@ -308,10 +560,17 @@ export function ExpenseTable({
   }
 
   function handleDelete(id: string) {
-    if (editingId === id) {
+    const target = expenses.find((item) => item.id === id) ?? null;
+    setPendingDeleteExpense(target);
+  }
+
+  function confirmDelete() {
+    if (!pendingDeleteExpense) return;
+    if (editingId === pendingDeleteExpense.id) {
       cancelEditing();
     }
-    onDeleteExpense(id);
+    onDeleteExpense(pendingDeleteExpense.id);
+    setPendingDeleteExpense(null);
   }
 
   function handleIncrementEmi(expense: Expense) {
@@ -336,145 +595,154 @@ export function ExpenseTable({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          Expenses
-        </h2>
-        <span className="text-xs text-zinc-500 dark:text-zinc-400">
-          {expenses.length} {expenses.length === 1 ? "entry" : "entries"}
-        </span>
-      </div>
-
-      {/* Add new expense row form */}
-      <form
-        onSubmit={handleAdd}
-        noValidate
-        className="space-y-3 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60"
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-12">
-          <div className="md:col-span-3">
-            <label
-              htmlFor="new-expense-name"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
-            >
-              For <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="new-expense-name"
-              type="text"
-              placeholder="e.g. Rent, Laptop EMI"
-              value={addDraft.name}
-              onChange={(e) => updateAddDraft({ name: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-            />
+    <section className="glass-surface space-y-4 rounded-2xl p-4 sm:p-5">
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Expenses
+            </h2>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {categoryFilter === "all"
+                ? `${expenses.length} ${expenses.length === 1 ? "entry" : "entries"}`
+                : `${filteredExpenses.length} of ${expenses.length} entries`}
+            </span>
           </div>
-
-          <div className="md:col-span-2">
-            <label
-              htmlFor="new-expense-amount"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBulkModal(true)}
+              className="glass-button rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 transition dark:text-blue-400"
             >
-              Amount
-            </label>
-            <input
-              id="new-expense-amount"
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="0.00"
-              value={addDraft.amount}
-              onChange={(e) => updateAddDraft({ amount: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label
-              htmlFor="new-expense-date"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+              Bulk Add / Paste Sheet
+            </button>
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
+              onClick={() => setIsCollapsed((prev) => !prev)}
+              className="glass-button inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 transition dark:text-slate-200"
             >
-              Date
-            </label>
-            <input
-              id="new-expense-date"
-              type="date"
-              value={addDraft.date}
-              onChange={(e) => updateAddDraft({ date: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label
-              htmlFor="new-expense-status"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
-            >
-              Status
-            </label>
-            <select
-              id="new-expense-status"
-              value={addDraft.status}
-              onChange={(e) => updateAddDraft({ status: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-            >
-              {DEFAULT_EXPENSE_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2 md:col-span-3">
-            <label
-              htmlFor="new-expense-notes"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
-            >
-              Notes
-            </label>
-            <input
-              id="new-expense-notes"
-              type="text"
-              placeholder="Optional notes"
-              value={addDraft.notes}
-              onChange={(e) => updateAddDraft({ notes: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-            />
+              <span>{isCollapsed ? "Expand" : "Collapse"}</span>
+              <svg
+                className={`h-3.5 w-3.5 transition-transform ${
+                  isCollapsed ? "" : "rotate-180"
+                }`}
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
-          <EmiDraftInputs draft={addDraft} onChange={updateAddDraft} />
+        {/* Petrol & Home calculator + filter strip (stays visible even when collapsed) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("all")}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition ${
+              categoryFilter === "all"
+                ? "border-slate-400/70 bg-slate-900 text-white dark:border-slate-500 dark:bg-slate-100 dark:text-slate-900"
+                : "border-slate-300/60 bg-white/40 text-slate-700 hover:bg-white/70 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+            }`}
+          >
+            All ({categoryStats.allCount}): {categoryStats.allTotal.toFixed(2)}
+          </button>
 
           <button
-            type="submit"
-            className="ml-auto rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700"
+            type="button"
+            onClick={() =>
+              setCategoryFilter((prev) => (prev === "petrol" ? "all" : "petrol"))
+            }
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition ${
+              categoryFilter === "petrol"
+                ? "border-orange-500 bg-orange-500 text-white shadow-sm"
+                : "border-orange-400/60 bg-orange-500/15 text-orange-800 hover:bg-orange-500/25 dark:border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-200 dark:hover:bg-orange-500/30"
+            }`}
           >
-            Add Expense
+            Petrol ({categoryStats.petrolCount}):{" "}
+            {categoryStats.petrolTotal.toFixed(2)}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setCategoryFilter((prev) => (prev === "home" ? "all" : "home"))
+            }
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition ${
+              categoryFilter === "home"
+                ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+                : "border-blue-400/60 bg-blue-500/15 text-blue-800 hover:bg-blue-500/25 dark:border-blue-400/50 dark:bg-blue-500/20 dark:text-blue-200 dark:hover:bg-blue-500/30"
+            }`}
+          >
+            Home ({categoryStats.homeCount}):{" "}
+            {categoryStats.homeTotal.toFixed(2)}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setCategoryFilter((prev) => (prev === "rapido" ? "all" : "rapido"))
+            }
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition ${
+              categoryFilter === "rapido"
+                ? "border-amber-500 bg-amber-500 text-slate-950 shadow-sm"
+                : "border-amber-400/60 bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:border-amber-400/50 dark:bg-amber-500/20 dark:text-amber-200 dark:hover:bg-amber-500/30"
+            }`}
+          >
+            Rapido ({categoryStats.rapidoCount}):{" "}
+            {categoryStats.rapidoTotal.toFixed(2)}
           </button>
         </div>
+      </div>
 
-        {addError && (
-          <p
-            role="alert"
-            className="text-xs font-medium text-red-600 dark:text-red-400"
-          >
-            {addError}
-          </p>
-        )}
-      </form>
+      {!isCollapsed && (
+        <>
+          {/* Add new expense row form (inline on desktop; opened via '+' FAB on mobile) */}
+          <AddExpenseForm
+            idPrefix="new-expense"
+            draft={addDraft}
+            error={addError}
+            onChange={updateAddDraft}
+            onSubmit={handleAdd}
+            className="glass-subsurface hidden space-y-3 rounded-xl p-3.5 md:block"
+          />
 
       {expenses.length === 0 ? (
         <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
           No expenses added for this month yet. Use the form above to add your
           first row.
         </p>
+      ) : filteredExpenses.length === 0 ? (
+        <div className="glass-subsurface flex flex-col items-center gap-2 rounded-xl py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          <span>
+            No{" "}
+            {categoryFilter === "petrol"
+              ? "Petrol"
+              : categoryFilter === "home"
+                ? "Home"
+                : "Rapido"}{" "}
+            expenses in this month.
+          </span>
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("all")}
+            className="glass-button rounded-lg px-3 py-1 text-xs font-medium text-blue-600 dark:text-blue-400"
+          >
+            Show all expenses
+          </button>
+        </div>
       ) : (
         <>
           {/* Mobile card layout (< md) */}
           <div className="space-y-3 md:hidden">
-            {expenses.map((expense) => {
+            {filteredExpenses.map((expense) => {
               const isEditing = editingId === expense.id;
               const rowErrors = validateExpense(expense);
 
@@ -482,7 +750,7 @@ export function ExpenseTable({
                 return (
                   <article
                     key={expense.id}
-                    className="space-y-3 rounded-lg border-2 border-blue-500 bg-blue-50/30 p-3.5 dark:bg-blue-950/20"
+                    className="space-y-3 rounded-xl border-2 border-blue-500/70 bg-blue-500/10 p-3.5 backdrop-blur-md dark:border-blue-400/60 dark:bg-blue-500/12"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">
@@ -492,14 +760,14 @@ export function ExpenseTable({
                         <button
                           type="button"
                           onClick={() => saveEdit(expense.id)}
-                          className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                          className="rounded-lg bg-emerald-600/90 px-2.5 py-1 text-xs font-medium text-white shadow-sm hover:bg-emerald-600"
                         >
                           Update
                         </button>
                         <button
                           type="button"
                           onClick={cancelEditing}
-                          className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                          className="glass-button rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200"
                         >
                           Cancel
                         </button>
@@ -508,7 +776,7 @@ export function ExpenseTable({
 
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           For
                         </label>
                         <input
@@ -518,13 +786,13 @@ export function ExpenseTable({
                             updateEditDraft({ name: e.target.value })
                           }
                           onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                          className="w-full rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
                         />
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                             Amount
                           </label>
                           <input
@@ -536,12 +804,12 @@ export function ExpenseTable({
                               updateEditDraft({ amount: e.target.value })
                             }
                             onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                            className="w-full rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                            className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                             Status
                           </label>
                           <select
@@ -549,7 +817,7 @@ export function ExpenseTable({
                             onChange={(e) =>
                               updateEditDraft({ status: e.target.value })
                             }
-                            className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                            className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
                           >
                             {getStatusOptions(editDraft.status).map(
                               (option) => (
@@ -565,7 +833,7 @@ export function ExpenseTable({
 
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Date
                         </label>
                         <input
@@ -575,12 +843,12 @@ export function ExpenseTable({
                             updateEditDraft({ date: e.target.value })
                           }
                           onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                          className="w-full rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Notes
                         </label>
                         <input
@@ -590,7 +858,7 @@ export function ExpenseTable({
                             updateEditDraft({ notes: e.target.value })
                           }
                           onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                          className="w-full rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
                         />
                       </div>
                     </div>
@@ -615,10 +883,10 @@ export function ExpenseTable({
               return (
                 <article
                   key={expense.id}
-                  className={`space-y-2.5 rounded-lg border p-3.5 ${
+                  className={`space-y-2.5 rounded-xl p-3.5 ${
                     rowErrors.length > 0
-                      ? "border-red-300 bg-red-50/40 dark:border-red-900/70 dark:bg-red-950/20"
-                      : "border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-950/60"
+                      ? "border border-red-400/50 bg-red-500/10 backdrop-blur-md"
+                      : "glass-subsurface"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -692,7 +960,7 @@ export function ExpenseTable({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                <tr className="border-b border-slate-200/70 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-white/10 dark:text-slate-400">
                   <th className="px-2 py-2.5">ID</th>
                   <th className="px-2 py-2.5">For</th>
                   <th className="px-2 py-2.5">Amount</th>
@@ -703,15 +971,15 @@ export function ExpenseTable({
                   <th className="px-2 py-2.5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {expenses.map((expense) => {
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                {filteredExpenses.map((expense) => {
                   const isEditing = editingId === expense.id;
                   const rowErrors = validateExpense(expense);
 
                   if (isEditing) {
                     return (
                       <Fragment key={expense.id}>
-                        <tr className="bg-blue-50/40 dark:bg-blue-950/20">
+                        <tr className="bg-blue-500/10 dark:bg-blue-500/12">
                           <td className="px-2 py-3 align-top font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">
                             {expense.id}
                           </td>
@@ -724,7 +992,7 @@ export function ExpenseTable({
                                 updateEditDraft({ name: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                              className="w-full min-w-[120px] rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input w-full min-w-[120px] rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top">
@@ -738,7 +1006,7 @@ export function ExpenseTable({
                                 updateEditDraft({ amount: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                              className="w-24 rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input w-24 rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top">
@@ -748,7 +1016,7 @@ export function ExpenseTable({
                               onChange={(e) =>
                                 updateEditDraft({ status: e.target.value })
                               }
-                              className="rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input rounded-lg px-2 py-1"
                             >
                               {getStatusOptions(editDraft.status).map(
                                 (option) => (
@@ -768,7 +1036,7 @@ export function ExpenseTable({
                                 updateEditDraft({ date: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                              className="rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top">
@@ -786,7 +1054,7 @@ export function ExpenseTable({
                                 updateEditDraft({ notes: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, expense.id)}
-                              className="w-full min-w-[120px] rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input w-full min-w-[120px] rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top text-right">
@@ -794,14 +1062,14 @@ export function ExpenseTable({
                               <button
                                 type="button"
                                 onClick={() => saveEdit(expense.id)}
-                                className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-emerald-700"
+                                className="rounded-lg bg-emerald-600/90 px-2.5 py-1 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-600"
                               >
                                 Update
                               </button>
                               <button
                                 type="button"
                                 onClick={cancelEditing}
-                                className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                className="glass-button rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 transition dark:text-slate-200"
                               >
                                 Cancel
                               </button>
@@ -809,7 +1077,7 @@ export function ExpenseTable({
                           </td>
                         </tr>
                         {editError && (
-                          <tr className="bg-blue-50/40 dark:bg-blue-950/20">
+                          <tr className="bg-blue-500/10 dark:bg-blue-500/12">
                             <td colSpan={8} className="px-2 pb-3 pt-0">
                               <p
                                 role="alert"
@@ -829,8 +1097,8 @@ export function ExpenseTable({
                       key={expense.id}
                       className={
                         rowErrors.length > 0
-                          ? "bg-red-50/40 dark:bg-red-950/20"
-                          : "hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30"
+                          ? "bg-red-500/10"
+                          : "hover:bg-white/45 dark:hover:bg-white/[0.04]"
                       }
                     >
                       <td className="px-2 py-3 align-middle font-mono text-xs text-zinc-500 dark:text-zinc-400">
@@ -911,6 +1179,249 @@ export function ExpenseTable({
             </table>
           </div>
         </>
+      )}
+        </>
+      )}
+
+      {/* Mobile floating '+' button above MobileBottomNav */}
+      <button
+        type="button"
+        aria-label="Add expense"
+        onClick={() => {
+          setAddError(null);
+          setShowMobileAddModal(true);
+        }}
+        className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg shadow-blue-600/35 transition hover:bg-blue-700 active:scale-95 md:hidden"
+      >
+        <svg
+          className="h-6 w-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.4}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 4.5v15m7.5-7.5h-15"
+          />
+        </svg>
+      </button>
+
+      {showMobileAddModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:items-center md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-add-expense-title"
+        >
+          <div className="glass-surface max-h-[88dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl p-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <h3
+                id="mobile-add-expense-title"
+                className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              >
+                Add Expense
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowMobileAddModal(false)}
+                className="glass-button rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300"
+              >
+                Close
+              </button>
+            </div>
+            <AddExpenseForm
+              idPrefix="mobile-new-expense"
+              draft={addDraft}
+              error={addError}
+              onChange={updateAddDraft}
+              onSubmit={handleAdd}
+              onCancel={() => setShowMobileAddModal(false)}
+              className="space-y-3"
+            />
+          </div>
+        </div>
+      )}
+
+      {showBulkModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-add-title"
+        >
+          <div className="glass-surface w-full max-w-2xl space-y-4 rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3
+                  id="bulk-add-title"
+                  className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                >
+                  Bulk Add / Paste from Google Sheets
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Paste rows from Google Sheets or CSV (
+                  <code>ID, FOR, AMOUNT, STATUS, NOTES, Date</code>).{" "}
+                  <code>Completed</code> maps to <code>Paid</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(false)}
+                className="glass-button rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setBulkText(DEC_SHEET_SAMPLE)}
+                className="glass-button rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                Load Dec 1–4 Sheet (15 rows)
+              </button>
+              {bulkText.trim() !== "" && (
+                <button
+                  type="button"
+                  onClick={() => setBulkText("")}
+                  className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <textarea
+              rows={7}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder={"Paste rows here, e.g.\n1\tSnacks (Home)\t65\tCompleted\t\t12/1/2026"}
+              className="glass-input w-full rounded-xl p-3 font-mono text-xs"
+            />
+
+            {parsedBulk.warnings.length > 0 && (
+              <div className="rounded-lg border border-amber-300/60 bg-amber-50/70 p-2.5 text-xs text-amber-800 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
+                <p className="font-semibold">Warnings:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {parsedBulk.warnings.slice(0, 5).map((w, idx) => (
+                    <li key={idx}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {parsedBulk.expenses.length > 0 && (
+              <div className="glass-subsurface max-h-48 overflow-auto rounded-xl p-3 text-xs">
+                <div className="mb-2 flex items-center justify-between font-medium text-slate-700 dark:text-slate-200">
+                  <span>
+                    Preview: {parsedBulk.expenses.length}{" "}
+                    {parsedBulk.expenses.length === 1 ? "expense" : "expenses"}
+                  </span>
+                  <span className="tabular-nums">
+                    Total: {bulkTotalAmount.toFixed(2)}
+                  </span>
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200/70 text-slate-500 dark:border-slate-700/70 dark:text-slate-400">
+                    <tr>
+                      <th className="py-1 pr-2">For</th>
+                      <th className="py-1 pr-2">Amount</th>
+                      <th className="py-1 pr-2">Status</th>
+                      <th className="py-1">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/50 dark:divide-slate-800/60">
+                    {parsedBulk.expenses.map((item, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1 pr-2 font-medium text-slate-800 dark:text-slate-200">
+                          {item.name}
+                        </td>
+                        <td className="py-1 pr-2 tabular-nums">
+                          {item.amount.toFixed(2)}
+                        </td>
+                        <td className="py-1 pr-2">{item.status}</td>
+                        <td className="py-1 tabular-nums text-slate-500 dark:text-slate-400">
+                          {item.date || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(false)}
+                className="glass-button rounded-lg px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={parsedBulk.expenses.length === 0}
+                onClick={handleConfirmBulkAdd}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Append {parsedBulk.expenses.length}{" "}
+                {parsedBulk.expenses.length === 1 ? "Expense" : "Expenses"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingDeleteExpense && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-expense-title"
+        >
+          <div className="glass-surface w-full max-w-md space-y-4 rounded-2xl p-5 shadow-2xl">
+            <div className="space-y-1.5">
+              <h3
+                id="delete-expense-title"
+                className="text-base font-semibold text-red-600 dark:text-red-400"
+              >
+                Delete Expense?
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Are you sure you want to delete{" "}
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  {pendingDeleteExpense.name}
+                </span>{" "}
+                ({pendingDeleteExpense.amount.toFixed(2)}
+                {pendingDeleteExpense.date
+                  ? ` on ${formatShortDateLabel(pendingDeleteExpense.date)}`
+                  : ""}
+                )? This action cannot be undone unless you reload without saving
+                to Drive.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteExpense(null)}
+                className="glass-button rounded-lg px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-red-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

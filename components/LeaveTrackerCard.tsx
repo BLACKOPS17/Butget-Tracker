@@ -93,14 +93,14 @@ function LeaveTypeBadge({ type }: { type: string }) {
   const normalized = type.trim().toLowerCase();
   const tone =
     normalized === "leave"
-      ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+      ? "bg-rose-500/15 text-rose-700 ring-1 ring-rose-500/25 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-rose-400/25"
       : normalized === "permission"
-        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-        : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+        ? "bg-indigo-500/15 text-indigo-700 ring-1 ring-indigo-500/25 dark:bg-indigo-500/20 dark:text-indigo-300 dark:ring-indigo-400/25"
+        : "bg-slate-500/15 text-slate-700 ring-1 ring-slate-500/20 dark:bg-white/10 dark:text-slate-300 dark:ring-white/15";
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium backdrop-blur-sm ${tone}`}
     >
       {type}
     </span>
@@ -213,18 +213,18 @@ export function LeaveTrackerCard({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+    <section className="glass-surface space-y-4 rounded-2xl p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Leave of This Month
           </h2>
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             {leaves.length} {leaves.length === 1 ? "entry" : "entries"}
           </span>
         </div>
 
-        <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+        <span className="inline-flex items-center rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-500/25 backdrop-blur-sm dark:bg-rose-500/20 dark:text-rose-300 dark:ring-rose-400/25">
           Leaves: {leaveCount} · Permissions: {permissionCount}
         </span>
       </div>
@@ -233,13 +233,13 @@ export function LeaveTrackerCard({
       <form
         onSubmit={handleAdd}
         noValidate
-        className="space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60"
+        className="glass-subsurface space-y-2 rounded-xl p-3.5"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-12">
           <div className="md:col-span-2">
             <label
               htmlFor="leave-type"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Leave / Permission
             </label>
@@ -247,7 +247,7 @@ export function LeaveTrackerCard({
               id="leave-type"
               value={addDraft.type}
               onChange={(e) => updateAddDraft({ type: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
             >
               {DEFAULT_LEAVE_TYPES.map((option) => (
                 <option key={option} value={option}>
@@ -260,7 +260,7 @@ export function LeaveTrackerCard({
           <div className="md:col-span-2">
             <label
               htmlFor="leave-date"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Date
             </label>
@@ -269,14 +269,14 @@ export function LeaveTrackerCard({
               type="date"
               value={addDraft.date}
               onChange={(e) => updateAddDraft({ date: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
             />
           </div>
 
           <div className="md:col-span-2">
             <label
               htmlFor="leave-day"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Day
             </label>
@@ -286,14 +286,14 @@ export function LeaveTrackerCard({
               placeholder="Auto from date"
               value={addDraft.day}
               onChange={(e) => updateAddDraft({ day: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
             />
           </div>
 
           <div className="md:col-span-2">
             <label
               htmlFor="leave-hour"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Hour
             </label>
@@ -303,14 +303,14 @@ export function LeaveTrackerCard({
               placeholder="e.g. 2 or Full day"
               value={addDraft.hours}
               onChange={(e) => updateAddDraft({ hours: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
             />
           </div>
 
           <div className="md:col-span-2">
             <label
               htmlFor="leave-notes"
-              className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400"
+              className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Notes
             </label>
@@ -320,14 +320,14 @@ export function LeaveTrackerCard({
               placeholder="Optional note"
               value={addDraft.notes}
               onChange={(e) => updateAddDraft({ notes: e.target.value })}
-              className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
             />
           </div>
 
           <div className="flex items-end md:col-span-2">
             <button
               type="submit"
-              className="w-full rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-700"
+              className="w-full rounded-lg bg-red-600/90 px-3 py-1.5 text-sm font-medium text-white shadow-sm shadow-red-600/20 backdrop-blur-sm transition hover:bg-red-600"
             >
               Add Entry
             </button>
@@ -359,7 +359,7 @@ export function LeaveTrackerCard({
                 return (
                   <article
                     key={entry.id}
-                    className="space-y-2.5 rounded-lg border-2 border-blue-500 bg-blue-50/30 p-3.5 dark:bg-blue-950/20"
+                    className="space-y-2.5 rounded-xl border-2 border-blue-500/70 bg-blue-500/10 p-3.5 backdrop-blur-md dark:border-blue-400/60 dark:bg-blue-500/12"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">
@@ -369,14 +369,14 @@ export function LeaveTrackerCard({
                         <button
                           type="button"
                           onClick={() => saveEdit(entry.id)}
-                          className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                          className="rounded-lg bg-emerald-600/90 px-2.5 py-1 text-xs font-medium text-white shadow-sm hover:bg-emerald-600"
                         >
                           Update
                         </button>
                         <button
                           type="button"
                           onClick={cancelEditing}
-                          className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                          className="glass-button rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200"
                         >
                           Cancel
                         </button>
@@ -385,7 +385,7 @@ export function LeaveTrackerCard({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Leave / Permission
                         </label>
                         <select
@@ -393,7 +393,7 @@ export function LeaveTrackerCard({
                           onChange={(e) =>
                             updateEditDraft({ type: e.target.value })
                           }
-                          className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
                         >
                           {getTypeOptions(editDraft.type).map((option) => (
                             <option key={option} value={option}>
@@ -404,7 +404,7 @@ export function LeaveTrackerCard({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Hour
                         </label>
                         <input
@@ -414,14 +414,14 @@ export function LeaveTrackerCard({
                             updateEditDraft({ hours: e.target.value })
                           }
                           onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                          className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Date
                         </label>
                         <input
@@ -431,12 +431,12 @@ export function LeaveTrackerCard({
                             updateEditDraft({ date: e.target.value })
                           }
                           onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                          className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Day
                         </label>
                         <input
@@ -446,13 +446,13 @@ export function LeaveTrackerCard({
                             updateEditDraft({ day: e.target.value })
                           }
                           onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                          className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                          className="glass-input w-full rounded-lg px-2 py-1.5 text-sm"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                         Notes
                       </label>
                       <input
@@ -462,7 +462,7 @@ export function LeaveTrackerCard({
                           updateEditDraft({ notes: e.target.value })
                         }
                         onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                        className="w-full rounded border border-zinc-300 bg-white px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                        className="glass-input w-full rounded-lg px-2.5 py-1.5 text-sm"
                       />
                     </div>
 
@@ -481,7 +481,7 @@ export function LeaveTrackerCard({
               return (
                 <article
                   key={entry.id}
-                  className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60"
+                  className="glass-subsurface space-y-2 rounded-xl p-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -532,7 +532,7 @@ export function LeaveTrackerCard({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                <tr className="border-b border-slate-200/70 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-white/10 dark:text-slate-400">
                   <th className="px-2 py-2.5">ID</th>
                   <th className="px-2 py-2.5">Leave / Permission</th>
                   <th className="px-2 py-2.5">Date</th>
@@ -542,14 +542,14 @@ export function LeaveTrackerCard({
                   <th className="px-2 py-2.5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
                 {leaves.map((entry) => {
                   const isEditing = editingId === entry.id;
 
                   if (isEditing) {
                     return (
                       <Fragment key={entry.id}>
-                        <tr className="bg-blue-50/40 dark:bg-blue-950/20">
+                        <tr className="bg-blue-500/10 dark:bg-blue-500/12">
                           <td className="px-2 py-3 align-top font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">
                             {entry.id}
                           </td>
@@ -560,7 +560,7 @@ export function LeaveTrackerCard({
                               onChange={(e) =>
                                 updateEditDraft({ type: e.target.value })
                               }
-                              className="rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input rounded-lg px-2 py-1"
                             >
                               {getTypeOptions(editDraft.type).map((option) => (
                                 <option key={option} value={option}>
@@ -578,7 +578,7 @@ export function LeaveTrackerCard({
                                 updateEditDraft({ date: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                              className="rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top">
@@ -590,7 +590,7 @@ export function LeaveTrackerCard({
                                 updateEditDraft({ day: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                              className="w-28 rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input w-28 rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top">
@@ -602,7 +602,7 @@ export function LeaveTrackerCard({
                                 updateEditDraft({ hours: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                              className="w-24 rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input w-24 rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top">
@@ -614,7 +614,7 @@ export function LeaveTrackerCard({
                                 updateEditDraft({ notes: e.target.value })
                               }
                               onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
-                              className="w-full min-w-[120px] rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-900 focus:border-blue-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                              className="glass-input w-full min-w-[120px] rounded-lg px-2 py-1"
                             />
                           </td>
                           <td className="px-2 py-3 align-top text-right">
@@ -622,14 +622,14 @@ export function LeaveTrackerCard({
                               <button
                                 type="button"
                                 onClick={() => saveEdit(entry.id)}
-                                className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-emerald-700"
+                                className="rounded-lg bg-emerald-600/90 px-2.5 py-1 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-600"
                               >
                                 Update
                               </button>
                               <button
                                 type="button"
                                 onClick={cancelEditing}
-                                className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                className="glass-button rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 transition dark:text-slate-200"
                               >
                                 Cancel
                               </button>
@@ -637,7 +637,7 @@ export function LeaveTrackerCard({
                           </td>
                         </tr>
                         {editError && (
-                          <tr className="bg-blue-50/40 dark:bg-blue-950/20">
+                          <tr className="bg-blue-500/10 dark:bg-blue-500/12">
                             <td colSpan={7} className="px-2 pb-3 pt-0">
                               <p
                                 role="alert"
@@ -655,7 +655,7 @@ export function LeaveTrackerCard({
                   return (
                     <tr
                       key={entry.id}
-                      className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30"
+                      className="hover:bg-white/45 dark:hover:bg-white/[0.04]"
                     >
                       <td className="px-2 py-3 align-middle font-mono text-xs text-zinc-500 dark:text-zinc-400">
                         {entry.id}

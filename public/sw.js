@@ -1,7 +1,7 @@
 // Lightweight Service Worker for Budget Tracker PWA installability.
 // Never caches or intercepts Google OAuth or Google Drive API requests.
 
-const CACHE_NAME = "budget-tracker-shell-v1";
+const CACHE_NAME = "budget-tracker-shell-v2";
 const SHELL_ASSETS = [
   "/icon-192.png",
   "/icon-512.png",
@@ -55,9 +55,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static icons and Next.js immutable static bundles
+  // Cache-first for static icons, and Next.js immutable static bundles (skip in localhost dev)
+  const isLocalhost =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (
-    url.pathname.startsWith("/_next/static/") ||
+    (!isLocalhost && url.pathname.startsWith("/_next/static/")) ||
     SHELL_ASSETS.includes(url.pathname)
   ) {
     event.respondWith(

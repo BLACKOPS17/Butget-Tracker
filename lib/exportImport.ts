@@ -1,5 +1,6 @@
 import {
   BudgetData,
+  Expense,
   getCurrentMonthKey,
   getEmiRemainingAmount,
   migrateBudgetData,
@@ -57,6 +58,7 @@ export function budgetToCsv(data: BudgetData): string {
     "Entry Type",
     "Month",
     "Salary",
+    "Extra",
     "ID",
     "For",
     "Amount",
@@ -87,6 +89,7 @@ export function budgetToCsv(data: BudgetData): string {
           "Summary",
           monthKey,
           month.salary,
+          month.extra,
           "",
           "",
           0,
@@ -117,6 +120,7 @@ export function budgetToCsv(data: BudgetData): string {
           "Expense",
           monthKey,
           month.salary,
+          month.extra,
           expense.id,
           expense.name,
           expense.amount,
@@ -140,6 +144,7 @@ export function budgetToCsv(data: BudgetData): string {
           "Rapido",
           monthKey,
           month.salary,
+          month.extra,
           entry.id,
           "Rapido earned",
           entry.amount,
@@ -163,6 +168,7 @@ export function budgetToCsv(data: BudgetData): string {
           "Leave",
           monthKey,
           month.salary,
+          month.extra,
           leave.id,
           leave.type,
           "",
@@ -212,6 +218,15 @@ function assertRawMonthValuesValid(
     if (!Number.isFinite(salary) || salary < 0) {
       throw new Error(
         `Invalid budget JSON (${monthLabel}): salary cannot be negative.`
+      );
+    }
+  }
+
+  if (obj.extra !== undefined) {
+    const extra = Number(obj.extra);
+    if (!Number.isFinite(extra) || extra < 0) {
+      throw new Error(
+        `Invalid budget JSON (${monthLabel}): extra cannot be negative.`
       );
     }
   }
@@ -356,4 +371,158 @@ export function parseImportedBudgetJson(jsonText: string): MigrationResult {
   }
 
   return migrateBudgetData(parsed, getCurrentMonthKey());
+}
+
+export interface ParsedSheetExpensesResult {
+  expenses: Omit<Expense, "id">[];
+  warnings: string[];
+}
+
+/**
+ * Splits a single CSV line respecting RFC 4180 double-quoted fields.
+ */
+function splitCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+/**
+ * Normalizes a date string from "M/D/YYYY" or "YYYY-MM-DD" into "YYYY-MM-DD".
+ */
+function normalizeSheetDate(raw: string, fallbackDate: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return fallbackDate;
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  const slashMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slashMatch) {
+    const month = Number(slashMatch[1]);
+    const day = Number(slashMatch[2]);
+    const year = Number(slashMatch[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+  }
+
+  return fallbackDate;
+}
+
+/**
+ * Maps spreadsheet status text (e.g. "Completed", "Done", "Paid") to "Paid" or "Pending".
+ */
+function normalizeSheetStatus(raw: string): "Paid" | "Pending" {
+  const normalized = raw.trim().toLowerCase();
+  if (
+    normalized === "completed" ||
+    normalized === "complete" ||
+    normalized === "done" ||
+    normalized === "paid"
+  ) {
+    return "Paid";
+  }
+  return "Pending";
+}
+
+/**
+ * Parses tab-separated (pasted from Google Sheets) or comma-separated expense rows.
+ * Supports 6-column (`ID | FOR | AMOUNT | STATUS | NOTES | Date`) and 5-column
+ * (`FOR | AMOUNT | STATUS | NOTES | Date`) layouts, with or without a header row.
+ */
+export function parsePastedSheetExpenses(
+  rawText: string,
+  fallbackDate: string
+): ParsedSheetExpensesResult {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== "");
+
+  const expenses: Omit<Expense, "id">[] = [];
+  const warnings: string[] = [];
+
+  lines.forEach((line, index) => {
+    const cells = line.includes("\t")
+      ? line.split("\t").map((c) => c.trim())
+      : splitCsvLine(line);
+
+    // Skip header row if present
+    if (
+      index === 0 &&
+      cells.some((c) => {
+        const lower = c.toLowerCase();
+        return lower === "for" || lower === "amount" || lower === "status";
+      })
+    ) {
+      return;
+    }
+
+    // Detect whether column 0 is a numeric ID (6-column layout: ID | FOR | AMOUNT | STATUS | NOTES | Date)
+    const hasLeadingId =
+      cells.length >= 6 ||
+      (cells.length >= 3 &&
+        /^\d+$/.test(cells[0]) &&
+        Number.isFinite(Number(cells[2]?.replace(/[₹$,\s]/g, ""))) &&
+        cells[1]?.trim() !== "");
+
+    const offset = hasLeadingId ? 1 : 0;
+    const name = (cells[offset] ?? "").trim();
+    const rawAmount = (cells[offset + 1] ?? "").replace(/[₹$,\s]/g, "");
+    const rawStatus = cells[offset + 2] ?? "";
+    const col4 = cells[offset + 3] ?? "";
+    const col5 = cells[offset + 4] ?? "";
+
+    if (!name) {
+      warnings.push(`Row ${index + 1}: skipped because "For" (name) is empty.`);
+      return;
+    }
+
+    const amount = rawAmount === "" ? 0 : Number(rawAmount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      warnings.push(
+        `Row ${index + 1} ("${name}"): skipped because amount "${cells[offset + 1] ?? ""}" is invalid.`
+      );
+      return;
+    }
+
+    // If only 4 data columns were provided and col4 looks like a date, treat it as date
+    const col4LooksLikeDate =
+      /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(col4.trim()) ||
+      /^\d{4}-\d{2}-\d{2}$/.test(col4.trim());
+
+    const notes = col5 !== "" ? col4.trim() : col4LooksLikeDate ? "" : col4.trim();
+    const rawDate = col5 !== "" ? col5 : col4LooksLikeDate ? col4 : "";
+
+    expenses.push({
+      name,
+      amount,
+      status: normalizeSheetStatus(rawStatus),
+      notes,
+      date: normalizeSheetDate(rawDate, fallbackDate),
+    });
+  });
+
+  return { expenses, warnings };
 }

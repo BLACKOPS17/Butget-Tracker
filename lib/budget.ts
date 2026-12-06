@@ -6,6 +6,7 @@
  *     months: {
  *       "2026-09": {
  *         salary: number,
+ *         extra?: number,
  *         expenses: Expense[],
  *         rapidoEarnings?: RapidoEarning[],
  *         leaves?: LeaveEntry[]
@@ -56,6 +57,7 @@ export interface LeaveEntry {
 
 export interface MonthBudget {
   salary: number;
+  extra: number;
   expenses: Expense[];
   rapidoEarnings: RapidoEarning[];
   leaves: LeaveEntry[];
@@ -73,6 +75,7 @@ export interface MigrationResult {
 export function createEmptyMonthBudget(): MonthBudget {
   return {
     salary: 0,
+    extra: 0,
     expenses: [],
     rapidoEarnings: [],
     leaves: [],
@@ -257,6 +260,71 @@ export function getEmiRemainingAmount(expense: Expense): number {
 }
 
 /**
+ * Sums finite numeric `amount` values across a list of entries.
+ */
+function sumAmounts(items: Array<{ amount: number }>): number {
+  return items.reduce(
+    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
+    0
+  );
+}
+
+/**
+ * Returns true when an expense row is marked as Paid and should be deducted from Balance.
+ */
+export function isExpensePaid(expense: Expense): boolean {
+  return expense.status.trim().toLowerCase() === "paid";
+}
+
+/**
+ * Computes monthly Paid/Pending expense totals and the combined Balance
+ * (only Paid expenses are deducted from Salary + Extra + optional Rapido).
+ */
+export function getMonthTotals(
+  salary: number,
+  extra: number,
+  expenses: Expense[],
+  rapidoEarnings: RapidoEarning[],
+  includeRapido: boolean
+): {
+  safeSalary: number;
+  safeExtra: number;
+  totalCash: number;
+  paidExpenses: number;
+  pendingExpenses: number;
+  paidCount: number;
+  pendingCount: number;
+  totalExpenses: number;
+  totalRapidoEarned: number;
+  balance: number;
+} {
+  const safeSalary = Number.isFinite(salary) ? salary : 0;
+  const safeExtra = Number.isFinite(extra) ? extra : 0;
+  const paidItems = expenses.filter(isExpensePaid);
+  const pendingItems = expenses.filter((item) => !isExpensePaid(item));
+  const paidExpenses = sumAmounts(paidItems);
+  const pendingExpenses = sumAmounts(pendingItems);
+  const totalExpenses = paidExpenses + pendingExpenses;
+  const totalRapidoEarned = sumAmounts(rapidoEarnings);
+  const totalCash =
+    safeSalary + safeExtra + (includeRapido ? totalRapidoEarned : 0);
+  const balance = totalCash - paidExpenses;
+
+  return {
+    safeSalary,
+    safeExtra,
+    totalCash,
+    paidExpenses,
+    pendingExpenses,
+    paidCount: paidItems.length,
+    pendingCount: pendingItems.length,
+    totalExpenses,
+    totalRapidoEarned,
+    balance,
+  };
+}
+
+/**
  * Normalizes optional EMI metadata from raw JSON.
  */
 export function normalizeExpenseEmi(raw: unknown): ExpenseEmi | undefined {
@@ -381,7 +449,7 @@ export function normalizeLeaveEntry(
 }
 
 /**
- * Normalizes one month's { salary, expenses, rapidoEarnings, leaves } object.
+ * Normalizes one month's { salary, extra, expenses, rapidoEarnings, leaves } object.
  */
 export function normalizeMonthBudget(raw: unknown): MonthBudget {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -390,12 +458,14 @@ export function normalizeMonthBudget(raw: unknown): MonthBudget {
 
   const obj = raw as Record<string, unknown>;
   const parsedSalary = Number(obj.salary);
+  const parsedExtra = Number(obj.extra);
   const rawExpenses = Array.isArray(obj.expenses) ? obj.expenses : [];
   const rawRapido = Array.isArray(obj.rapidoEarnings) ? obj.rapidoEarnings : [];
   const rawLeaves = Array.isArray(obj.leaves) ? obj.leaves : [];
 
   return {
     salary: Number.isFinite(parsedSalary) && parsedSalary >= 0 ? parsedSalary : 0,
+    extra: Number.isFinite(parsedExtra) && parsedExtra >= 0 ? parsedExtra : 0,
     expenses: rawExpenses.map((item, idx) => normalizeExpense(item, idx)),
     rapidoEarnings: rawRapido.map((item, idx) =>
       normalizeRapidoEarning(item, idx)
@@ -542,6 +612,10 @@ export function validateBudgetData(data: BudgetData): string[] {
   for (const [monthKey, monthBudget] of Object.entries(data.months)) {
     if (!Number.isFinite(monthBudget.salary) || monthBudget.salary < 0) {
       errors.push(`${monthKey}: Salary cannot be negative.`);
+    }
+
+    if (!Number.isFinite(monthBudget.extra) || monthBudget.extra < 0) {
+      errors.push(`${monthKey}: Extra amount cannot be negative.`);
     }
 
     for (const expense of monthBudget.expenses) {

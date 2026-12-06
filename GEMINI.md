@@ -40,10 +40,10 @@ The owner is a full-stack developer (Next.js/React, Spring Boot, PostgreSQL) lea
 
 ## Data Model (Backward Compatible)
 - Current multi-month format:
-  `{ months: { "YYYY-MM": { salary: number, expenses: [{ id, name, amount, status, notes, date?, emi?: { totalMonths, monthsPaid } }], rapidoEarnings?: [{ id, date, amount, notes }], leaves?: [{ id, type, date, day, hours, notes }] } } }`
+  `{ months: { "YYYY-MM": { salary: number, extra?: number, expenses: [{ id, name, amount, status, notes, date?, emi?: { totalMonths, monthsPaid } }], rapidoEarnings?: [{ id, date, amount, notes }], leaves?: [{ id, type, date, day, hours, notes }] } } }`
 - Legacy format (automatically migrated into the current month on load/import without data loss):
   `{ salary: number, expenses: [{ id: number | string, name: string, amount: number, status: string, notes: string }] }`
-- Note: `Balance` remains `salary - totalExpenses`; `rapidoEarnings` is tracked separately via a non-destructive UI toggle switch ("Track Rapido Earnings"), and when enabled, `Total Balance` displays `balance + totalRapidoEarned`. `leaves` ("Leave of This Month") starts OFF by default and shows only when toggled ON, without affecting financial totals.
+- Note: Only expenses marked `Paid` (`status === "Paid"`) are deducted from `Balance`; `Pending` expenses are tracked and displayed separately in `SummaryCard` without reducing `Balance` until paid. Each month also supports an `Extra` cash field (`extra`, defaulting to `0`) alongside `Salary` for extra earnings (e.g., Rapido or side income). `rapidoEarnings` provides optional date-by-date tracking via the "Track Rapido Earnings" toggle switch. `SummaryCard` and the mobile quick strip show a single combined `Balance`: `salary + extra - paidExpenses` when Rapido is OFF, or `salary + extra + totalRapidoEarned - paidExpenses` when Rapido is ON. `leaves` ("Leave of This Month") starts OFF by default and shows only when toggled ON, without affecting financial totals.
 
 ## Implementation Status
 ### Completed (Steps 1–8)
@@ -53,7 +53,7 @@ The owner is a full-stack developer (Next.js/React, Spring Boot, PostgreSQL) lea
 4. Added multi-month support (`months` map, month dropdown, "Add month", and legacy migration).
 5. Added optional EMI tracking (`totalMonths`, `monthsPaid`, `"X / Y paid"` progress, and remaining amount).
 6. Added Export (JSON and CSV) and Import (JSON) support.
-7. Added responsive mobile cards + desktop table UI, system dark mode (`prefers-color-scheme`), and red styling for negative balances.
+7. Added responsive mobile cards + desktop table UI, Light/Dark mode toggle (`useTheme` + `.dark` class persisted in `localStorage` with system fallback), glassmorphism UI styling, and red styling for negative balances.
 8. Added validation (no negative amounts/salary, no empty expense names, valid EMI bounds) and loading/error states for Drive calls.
 
 ### Remaining Next Steps
