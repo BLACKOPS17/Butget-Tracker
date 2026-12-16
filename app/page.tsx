@@ -191,8 +191,11 @@ export default function Home() {
       ? "expenses"
       : mobileTab;
 
-  const { balance: activeBalance, pendingExpenses: activePendingExpenses } =
-    getMonthTotals(
+  const {
+    totalCash: activeTotalCash,
+    balance: activeBalance,
+    pendingExpenses: activePendingExpenses,
+  } = getMonthTotals(
       activeMonthBudget.salary,
       activeMonthBudget.extra,
       activeMonthBudget.expenses,
@@ -1061,7 +1064,10 @@ export default function Home() {
               <span className="font-medium text-slate-600 dark:text-slate-300">
                 {formatMonthLabel(activeMonthKey)}
               </span>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                  {`Earned: ${activeTotalCash.toFixed(2)}`}
+                </span>
                 {activePendingExpenses > 0 && (
                   <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">
                     {`Pending: ${activePendingExpenses.toFixed(2)}`}

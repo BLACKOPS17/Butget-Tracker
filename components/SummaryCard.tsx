@@ -117,11 +117,6 @@ export function SummaryCard({
             This Month Cash
           </span>
           <div className="flex items-center gap-2">
-            {(safeExtra > 0 || (showRapido && totalRapidoEarned > 0)) && (
-              <span className="text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
-                Cash: {totalCash.toFixed(2)}
-              </span>
-            )}
             {isEditingCash ? (
               <button
                 type="button"
@@ -222,6 +217,21 @@ export function SummaryCard({
             {extraError ?? "Extra amount cannot be negative."}
           </p>
         )}
+      </div>
+
+      {/* Total Earned (Salary + Rapido + Extra) */}
+      <div className="bg-emerald-500/[0.04] p-4 dark:bg-emerald-400/[0.04]">
+        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Total Earned
+        </p>
+        <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+          {totalCash.toFixed(2)}
+        </p>
+        <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+          {`Salary (${safeSalary.toFixed(2)})`}
+          {showRapido ? ` + Rapido (${totalRapidoEarned.toFixed(2)})` : ""}
+          {` + Extra (${safeExtra.toFixed(2)})`}
+        </p>
       </div>
 
       {/* Paid Expenses (deducted from Balance) */}

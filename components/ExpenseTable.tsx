@@ -450,6 +450,8 @@ export function ExpenseTable({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [categoryFilter, setCategoryFilter] =
     useState<ExpenseCategoryFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
 
   const categoryStats = useMemo(() => {
     let allTotal = 0;
@@ -489,11 +491,39 @@ export function ExpenseTable({
   }, [expenses]);
 
   const filteredExpenses = useMemo(() => {
-    if (categoryFilter === "all") return expenses;
-    return expenses.filter(
-      (item) => getExpenseCategory(item.name) === categoryFilter
-    );
-  }, [expenses, categoryFilter]);
+    const query = searchQuery.trim().toLowerCase();
+    return expenses.filter((item) => {
+      if (
+        categoryFilter !== "all" &&
+        getExpenseCategory(item.name) !== categoryFilter
+      ) {
+        return false;
+      }
+      if (dateFilter && (item.date ?? "") !== dateFilter) {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        item.name.toLowerCase().includes(query) ||
+        item.notes.toLowerCase().includes(query) ||
+        item.status.toLowerCase().includes(query) ||
+        (item.date ?? "").toLowerCase().includes(query) ||
+        String(item.amount).includes(query)
+      );
+    });
+  }, [expenses, categoryFilter, dateFilter, searchQuery]);
+
+  const filteredTotal = useMemo(
+    () =>
+      filteredExpenses.reduce(
+        (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
+        0
+      ),
+    [filteredExpenses]
+  );
+
+  const hasActiveFilter =
+    categoryFilter !== "all" || dateFilter !== "" || searchQuery.trim() !== "";
 
   const parsedBulk = useMemo(
     () => parsePastedSheetExpenses(bulkText, defaultDate),
@@ -603,9 +633,9 @@ export function ExpenseTable({
               Expenses
             </h2>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              {categoryFilter === "all"
+              {!hasActiveFilter
                 ? `${expenses.length} ${expenses.length === 1 ? "entry" : "entries"}`
-                : `${filteredExpenses.length} of ${expenses.length} entries`}
+                : `${filteredExpenses.length} of ${expenses.length} entries · Total: ${filteredTotal.toFixed(2)}`}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -699,6 +729,65 @@ export function ExpenseTable({
             Rapido ({categoryStats.rapidoCount}):{" "}
             {categoryStats.rapidoTotal.toFixed(2)}
           </button>
+
+          {/* Filter by date & search expenses */}
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <div className="relative flex items-center">
+              <input
+                type="date"
+                aria-label="Filter expenses by date"
+                title="Filter by date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="glass-input rounded-lg px-2.5 py-1 text-xs"
+              />
+              {dateFilter && (
+                <button
+                  type="button"
+                  aria-label="Clear date filter"
+                  onClick={() => setDateFilter("")}
+                  className="ml-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-500 hover:bg-white/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            <div className="relative min-w-[180px] flex-1 sm:w-56 sm:flex-none">
+              <svg
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"
+                />
+              </svg>
+              <input
+                type="search"
+                aria-label="Search expenses"
+                placeholder="Search name, notes, amount..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="glass-input w-full rounded-lg py-1 pl-8 pr-7 text-xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -722,17 +811,25 @@ export function ExpenseTable({
       ) : filteredExpenses.length === 0 ? (
         <div className="glass-subsurface flex flex-col items-center gap-2 rounded-xl py-8 text-center text-sm text-slate-500 dark:text-slate-400">
           <span>
-            No{" "}
-            {categoryFilter === "petrol"
-              ? "Petrol"
-              : categoryFilter === "home"
-                ? "Home"
-                : "Rapido"}{" "}
-            expenses in this month.
+            {dateFilter
+              ? `No matching expenses on ${formatShortDateLabel(dateFilter)}.`
+              : searchQuery.trim()
+                ? `No matching expenses for "${searchQuery.trim()}".`
+                : `No ${
+                    categoryFilter === "petrol"
+                      ? "Petrol"
+                      : categoryFilter === "home"
+                        ? "Home"
+                        : "Rapido"
+                  } expenses in this month.`}
           </span>
           <button
             type="button"
-            onClick={() => setCategoryFilter("all")}
+            onClick={() => {
+              setCategoryFilter("all");
+              setDateFilter("");
+              setSearchQuery("");
+            }}
             className="glass-button rounded-lg px-3 py-1 text-xs font-medium text-blue-600 dark:text-blue-400"
           >
             Show all expenses
