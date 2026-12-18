@@ -29,7 +29,7 @@ function saveStoredToken(accessToken: string, expiresInSeconds?: number): void {
       token: accessToken,
       expiresAt: Date.now() + Math.max(0, effectiveTtl) * 1000,
     };
-    window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // Ignore storage errors in restricted browser privacy modes
   }
@@ -37,7 +37,7 @@ function saveStoredToken(accessToken: string, expiresInSeconds?: number): void {
 
 function readStoredToken(): string | null {
   try {
-    const raw = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as Partial<StoredAuthSession>;
@@ -47,7 +47,7 @@ function readStoredToken(): string | null {
       typeof parsed.expiresAt !== "number" ||
       Date.now() >= parsed.expiresAt
     ) {
-      window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
       return null;
     }
 
@@ -59,7 +59,7 @@ function readStoredToken(): string | null {
 
 function clearStoredToken(): void {
   try {
-    window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }
@@ -117,8 +117,8 @@ export interface UseGoogleAuthResult {
 
 /**
  * Custom hook wrapping Google Identity Services (GIS) OAuth 2.0 token client.
- * Stores the short-lived (~1 hour) access token in tab-scoped sessionStorage
- * so refreshing the page keeps you signed in until logout, expiry, or tab close.
+ * Stores the short-lived (~1 hour) access token in localStorage
+ * so closing and reopening the mobile PWA/browser keeps you signed in until logout or expiry.
  */
 export function useGoogleAuth(): UseGoogleAuthResult {
   const tokenClientRef = useRef<GoogleTokenClient | null>(null);
@@ -226,7 +226,7 @@ export function useGoogleAuth(): UseGoogleAuthResult {
   }, [initGoogle]);
 
   /**
-   * Signs out locally, clears sessionStorage, and revokes the access token when available.
+   * Signs out locally, clears localStorage, and revokes the access token when available.
    */
   const signOut = useCallback(() => {
     if (token && window.google?.accounts?.oauth2?.revoke) {

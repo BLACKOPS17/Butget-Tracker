@@ -12,8 +12,16 @@ interface MobileBottomNavProps {
 interface TabConfig {
   id: MobileTab;
   label: string;
-  accent: "blue" | "yellow" | "red";
+  accent: "blue" | "yellow" | "red" | "emerald" | "violet";
 }
+
+const ACTIVE_CIRCLE_CLASSES: Record<TabConfig["accent"], string> = {
+  blue: "bg-blue-600 text-white shadow-blue-600/40",
+  yellow: "bg-amber-400 text-slate-950 shadow-amber-400/40",
+  red: "bg-rose-500 text-white shadow-rose-500/40",
+  emerald: "bg-emerald-500 text-white shadow-emerald-500/40",
+  violet: "bg-violet-600 text-white shadow-violet-600/40",
+};
 
 function TabIcon({ id }: { id: MobileTab }) {
   switch (id) {
@@ -129,23 +137,65 @@ export function MobileBottomNav({
     tabs.push({ id: "leave", label: "Leave", accent: "red" });
   }
 
-  tabs.push({ id: "summary", label: "Summary", accent: "blue" });
-  tabs.push({ id: "more", label: "More", accent: "blue" });
+  tabs.push({ id: "summary", label: "Summary", accent: "emerald" });
+  tabs.push({ id: "more", label: "More", accent: "violet" });
+
+  const activeIndex = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.id === activeTab)
+  );
+  const activeTabConfig = tabs[activeIndex] ?? tabs[0];
+
+  const circleAccentClasses = ACTIVE_CIRCLE_CLASSES[activeTabConfig.accent];
 
   return (
     <div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] md:hidden">
       <nav
         aria-label="Mobile Navigation"
-        className="glass-dock pointer-events-auto mx-auto flex max-w-md items-center justify-around gap-1 rounded-2xl px-1.5 py-1.5"
+        className="pointer-events-auto relative mx-auto flex h-[60px] max-w-md items-center"
       >
+        {/* Dock background with smooth sliding semicircular notch */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl shadow-[0_14px_36px_-8px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-8px_rgba(0,0,0,0.75)]"
+        >
+          <div
+            className="absolute inset-y-0 flex items-stretch transition-[left] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+            style={{
+              left: `${((activeIndex + 0.5) / tabs.length) * 100}%`,
+              transform: "translateX(-50%)",
+            }}
+          >
+            <div className="h-full w-[600px] shrink-0 bg-white/95 dark:bg-[#141926]/95" />
+            <svg
+              width="96"
+              height="60"
+              viewBox="0 0 96 60"
+              preserveAspectRatio="none"
+              className="h-full w-[96px] shrink-0 fill-white/95 dark:fill-[#141926]/95"
+            >
+              <path d="M0,0 C11,0 16,2 19,8 A29,29 0 0,0 77,8 C80,2 85,0 96,0 L96,60 L0,60 Z" />
+            </svg>
+            <div className="h-full w-[600px] shrink-0 bg-white/95 dark:bg-[#141926]/95" />
+          </div>
+        </div>
+
+        {/* Sliding raised circular active badge (44x44 centered at y=8) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 flex justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          style={{
+            width: `${100 / tabs.length}%`,
+            transform: `translateX(${activeIndex * 100}%)`,
+          }}
+        >
+          <div
+            className={`-mt-[14px] h-11 w-11 rounded-full shadow-lg transition-colors duration-300 ${circleAccentClasses}`}
+          />
+        </div>
+
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
-          const activeClasses =
-            tab.accent === "yellow"
-              ? "bg-amber-400/25 text-amber-900 ring-1 ring-amber-400/40 dark:bg-amber-400/20 dark:text-yellow-300 dark:ring-amber-300/30"
-              : tab.accent === "red"
-                ? "bg-rose-500/15 text-rose-700 ring-1 ring-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-rose-400/30"
-                : "bg-white/80 text-blue-600 shadow-sm ring-1 ring-white/80 dark:bg-white/12 dark:text-blue-300 dark:ring-white/15";
 
           return (
             <button
@@ -153,20 +203,28 @@ export function MobileBottomNav({
               type="button"
               onClick={() => onSelectTab(tab.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition ${
-                isActive
-                  ? activeClasses
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-              }`}
+              aria-label={tab.label}
+              title={tab.label}
+              className="relative z-20 flex h-full flex-1 items-center justify-center focus:outline-none"
             >
-              {tab.accent === "yellow" && (
-                <span className="absolute right-2.5 top-1 h-1.5 w-1.5 rounded-full bg-yellow-500" />
+              {!isActive && tab.accent === "yellow" && (
+                <span className="absolute right-3 top-2.5 h-1.5 w-1.5 rounded-full bg-yellow-500" />
               )}
-              {tab.accent === "red" && (
-                <span className="absolute right-2.5 top-1 h-1.5 w-1.5 rounded-full bg-red-600" />
+              {!isActive && tab.accent === "red" && (
+                <span className="absolute right-3 top-2.5 h-1.5 w-1.5 rounded-full bg-red-600" />
               )}
-              <TabIcon id={tab.id} />
-              <span>{tab.label}</span>
+              <span
+                className={`transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isActive
+                    ? `-translate-y-[22px] scale-110 ${
+                        tab.accent === "yellow" ? "text-slate-950" : "text-white"
+                      }`
+                    : "translate-y-0 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                <TabIcon id={tab.id} />
+              </span>
+              <span className="sr-only">{tab.label}</span>
             </button>
           );
         })}
