@@ -101,14 +101,30 @@ function parseAndValidateDraft(
   draft: ExpenseDraft
 ): { value: Omit<Expense, "id">; error: null } | { value: null; error: string } {
   const trimmedName = draft.name.trim();
-  if (trimmedName === "") {
+  const trimmedAmount = draft.amount.trim();
+
+  if (trimmedName === "" && trimmedAmount === "") {
     return {
       value: null,
-      error: "Please enter what this expense is for (name cannot be empty).",
+      error: "Please fill in both 'For' and 'Amount' before continuing.",
     };
   }
 
-  const parsedAmount = draft.amount.trim() === "" ? 0 : Number(draft.amount);
+  if (trimmedName === "") {
+    return {
+      value: null,
+      error: "Please enter what this expense is for ('For' cannot be empty).",
+    };
+  }
+
+  if (trimmedAmount === "") {
+    return {
+      value: null,
+      error: "Please enter an amount ('Amount' cannot be empty).",
+    };
+  }
+
+  const parsedAmount = Number(trimmedAmount);
   if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
     return {
       value: null,
@@ -316,7 +332,7 @@ function AddExpenseForm({
             htmlFor={`${idPrefix}-amount`}
             className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
           >
-            Amount
+            Amount <span className="text-red-500">*</span>
           </label>
           <input
             id={`${idPrefix}-amount`}
@@ -447,6 +463,9 @@ export function ExpenseTable({
   const [showMobileAddModal, setShowMobileAddModal] = useState(false);
   const [pendingDeleteExpense, setPendingDeleteExpense] =
     useState<Expense | null>(null);
+  const [validationWarning, setValidationWarning] = useState<string | null>(
+    null
+  );
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [categoryFilter, setCategoryFilter] =
     useState<ExpenseCategoryFilter>("all");
@@ -557,10 +576,12 @@ export function ExpenseTable({
     const result = parseAndValidateDraft(addDraft);
     if (result.error !== null) {
       setAddError(result.error);
+      setValidationWarning(result.error);
       return;
     }
 
     setAddError(null);
+    setValidationWarning(null);
     onAddExpense(result.value);
     setAddDraft(createEmptyDraft(addDraft.date || defaultDate));
     setShowMobileAddModal(false);
@@ -581,12 +602,14 @@ export function ExpenseTable({
     const result = parseAndValidateDraft(editDraft);
     if (result.error !== null) {
       setEditError(result.error);
+      setValidationWarning(result.error);
       return;
     }
 
     onUpdateExpense(id, result.value);
     setEditingId(null);
     setEditError(null);
+    setValidationWarning(null);
   }
 
   function handleDelete(id: string) {
@@ -1515,6 +1538,56 @@ export function ExpenseTable({
                 className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-red-700"
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {validationWarning && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="expense-warning-title"
+        >
+          <div className="glass-surface w-full max-w-sm space-y-4 rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400">
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v3.75m0 3.75h.008v.008H12v-.008zm9.303-3.376c.866 1.5-.217 3.374-1.948 3.374H4.645c-1.73 0-2.813-1.874-1.948-3.374L10.052 4.826c.866-1.5 3.032-1.5 3.898 0l7.353 12.748z"
+                  />
+                </svg>
+              </span>
+              <div className="space-y-1">
+                <h3
+                  id="expense-warning-title"
+                  className="text-base font-semibold text-amber-700 dark:text-amber-300"
+                >
+                  Missing Required Details
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {validationWarning}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setValidationWarning(null)}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+              >
+                OK
               </button>
             </div>
           </div>

@@ -27,11 +27,27 @@ function parseAndValidateRapidoDraft(
   | { value: Omit<RapidoEarning, "id">; error: null }
   | { value: null; error: string } {
   const trimmedDate = draft.date.trim();
+  const trimmedAmount = draft.amount.trim();
+
+  if (trimmedDate === "" && trimmedAmount === "") {
+    return {
+      value: null,
+      error: "Please fill in both 'Date' and 'Amount' before adding an earning.",
+    };
+  }
+
   if (trimmedDate === "") {
     return { value: null, error: "Please select a date." };
   }
 
-  const parsed = parsePlusExpression(draft.amount);
+  if (trimmedAmount === "") {
+    return {
+      value: null,
+      error: "Please enter the Rapido amount earned ('Amount' cannot be empty).",
+    };
+  }
+
+  const parsed = parsePlusExpression(trimmedAmount);
   if (parsed === null) {
     return {
       value: null,
@@ -82,6 +98,10 @@ export function RapidoEarningsCard({
     notes: "",
   });
   const [editError, setEditError] = useState<string | null>(null);
+  const [validationWarning, setValidationWarning] = useState<string | null>(
+    null
+  );
+  const [dateFilter, setDateFilter] = useState("");
 
   const totalEarned = earnings.reduce(
     (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
@@ -90,6 +110,15 @@ export function RapidoEarningsCard({
 
   const sortedEarnings = [...earnings].sort((a, b) =>
     a.date.localeCompare(b.date)
+  );
+
+  const filteredEarnings = dateFilter
+    ? sortedEarnings.filter((item) => item.date === dateFilter)
+    : sortedEarnings;
+
+  const filteredTotal = filteredEarnings.reduce(
+    (sum, item) => sum + (Number.isFinite(item.amount) ? item.amount : 0),
+    0
   );
 
   const addPreview = parsePlusExpression(addDraft.amount);
@@ -109,10 +138,12 @@ export function RapidoEarningsCard({
     const result = parseAndValidateRapidoDraft(addDraft);
     if (result.error !== null) {
       setAddError(result.error);
+      setValidationWarning(result.error);
       return;
     }
 
     setAddError(null);
+    setValidationWarning(null);
     onAddEarning(result.value);
     setAddDraft({
       date: addDraft.date || defaultDate,
@@ -140,12 +171,14 @@ export function RapidoEarningsCard({
     const result = parseAndValidateRapidoDraft(editDraft);
     if (result.error !== null) {
       setEditError(result.error);
+      setValidationWarning(result.error);
       return;
     }
 
     onUpdateEarning(id, result.value);
     setEditingId(null);
     setEditError(null);
+    setValidationWarning(null);
   }
 
   function handleDelete(id: string) {
@@ -173,13 +206,40 @@ export function RapidoEarningsCard({
             Rapido Earnings
           </h2>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            {earnings.length} {earnings.length === 1 ? "entry" : "entries"}
+            {dateFilter
+              ? `${filteredEarnings.length} of ${earnings.length} entries`
+              : `${earnings.length} ${earnings.length === 1 ? "entry" : "entries"}`}
           </span>
         </div>
 
-        <span className="inline-flex items-center rounded-full bg-amber-400/20 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-900 ring-1 ring-amber-400/35 backdrop-blur-sm dark:bg-amber-400/15 dark:text-yellow-300 dark:ring-amber-300/25">
-          Total: {totalEarned.toFixed(2)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex items-center">
+            <input
+              type="date"
+              aria-label="Filter Rapido earnings by date"
+              title="Filter by date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="glass-input rounded-lg px-2.5 py-1 text-xs"
+            />
+            {dateFilter && (
+              <button
+                type="button"
+                aria-label="Clear date filter"
+                onClick={() => setDateFilter("")}
+                className="ml-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-500 hover:bg-white/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          <span className="inline-flex items-center rounded-full bg-amber-400/20 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-900 ring-1 ring-amber-400/35 backdrop-blur-sm dark:bg-amber-400/15 dark:text-yellow-300 dark:ring-amber-300/25">
+            {dateFilter
+              ? `Filtered: ${filteredTotal.toFixed(2)}`
+              : `Total: ${totalEarned.toFixed(2)}`}
+          </span>
+        </div>
       </div>
 
       {/* Add Rapido earning form */}
@@ -210,7 +270,7 @@ export function RapidoEarningsCard({
               htmlFor="rapido-amount"
               className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
-              Rapido amount earned
+              Rapido amount earned <span className="text-red-500">*</span>
             </label>
             <input
               id="rapido-amount"
@@ -269,11 +329,24 @@ export function RapidoEarningsCard({
         <p className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
           No Rapido earnings recorded for this month yet.
         </p>
+      ) : filteredEarnings.length === 0 ? (
+        <div className="glass-subsurface flex flex-col items-center gap-2 rounded-xl py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+          <span>
+            No Rapido earnings on {formatShortDateLabel(dateFilter)}.
+          </span>
+          <button
+            type="button"
+            onClick={() => setDateFilter("")}
+            className="glass-button rounded-lg px-3 py-1 text-xs font-medium text-blue-600 dark:text-blue-400"
+          >
+            Show all earnings
+          </button>
+        </div>
       ) : (
         <>
           {/* Mobile cards (< md) */}
           <div className="space-y-3 md:hidden">
-            {sortedEarnings.map((entry) => {
+            {filteredEarnings.map((entry) => {
               const isEditing = editingId === entry.id;
 
               if (isEditing) {
@@ -429,7 +502,7 @@ export function RapidoEarningsCard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                {sortedEarnings.map((entry) => {
+                {filteredEarnings.map((entry) => {
                   const isEditing = editingId === entry.id;
 
                   if (isEditing) {
@@ -563,6 +636,56 @@ export function RapidoEarningsCard({
             </table>
           </div>
         </>
+      )}
+      {validationWarning && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="rapido-warning-title"
+        >
+          <div className="glass-surface w-full max-w-sm space-y-4 rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400">
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v3.75m0 3.75h.008v.008H12v-.008zm9.303-3.376c.866 1.5-.217 3.374-1.948 3.374H4.645c-1.73 0-2.813-1.874-1.948-3.374L10.052 4.826c.866-1.5 3.032-1.5 3.898 0l7.353 12.748z"
+                  />
+                </svg>
+              </span>
+              <div className="space-y-1">
+                <h3
+                  id="rapido-warning-title"
+                  className="text-base font-semibold text-amber-700 dark:text-amber-300"
+                >
+                  Missing Required Details
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {validationWarning}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setValidationWarning(null)}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );
