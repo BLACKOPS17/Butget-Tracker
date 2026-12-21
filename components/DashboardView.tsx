@@ -45,6 +45,13 @@ const CATEGORY_COLORS: Record<
     text: "text-amber-700 dark:text-amber-300",
     bg: "bg-amber-400/15 border-amber-400/40 dark:border-amber-300/30",
   },
+  emi: {
+    stroke: "#6366f1",
+    fill: "rgba(99, 102, 241, 0.16)",
+    dot: "bg-indigo-500",
+    text: "text-indigo-700 dark:text-indigo-300",
+    bg: "bg-indigo-500/10 border-indigo-400/40 dark:border-indigo-400/30",
+  },
   other: {
     stroke: "#8b5cf6",
     fill: "rgba(139, 92, 246, 0.16)",
@@ -746,9 +753,9 @@ export function DashboardView({
                 >
                   <rect
                     x="750"
-                    y={y - 22}
+                    y={y - 19}
                     width="158"
-                    height="44"
+                    height="38"
                     rx="10"
                     fill={color}
                     fillOpacity="0.14"
@@ -760,14 +767,14 @@ export function DashboardView({
                   />
                   <text
                     x="764"
-                    y={y - 3}
-                    className="fill-slate-600 text-[11px] font-medium dark:fill-slate-300"
+                    y={y - 2}
+                    className="fill-slate-600 text-[10px] font-medium dark:fill-slate-300"
                   >
                     {cat.label}
                   </text>
                   <text
                     x="764"
-                    y={y + 13}
+                    y={y + 12}
                     className="fill-slate-900 text-[12px] font-bold tabular-nums dark:fill-white"
                   >
                     {formatCurrency(cat.paidTotal)}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
+import { BankStatementModal } from "@/components/BankStatementModal";
 import {
   DEFAULT_EXPENSE_STATUSES,
   Expense,
@@ -50,7 +51,11 @@ interface ExpenseDraft {
 }
 
 type ExpenseCategory = "petrol" | "home" | "rapido" | null;
-type ExpenseCategoryFilter = "all" | "petrol" | "home" | "rapido";
+type ExpenseCategoryFilter = "all" | "petrol" | "home" | "rapido" | "emi";
+
+function isEmiExpense(expense: Expense): boolean {
+  return Boolean(expense.emi) || expense.name.toLowerCase().includes("emi");
+}
 
 function getExpenseCategory(name: string): ExpenseCategory {
   const lower = name.toLowerCase();
@@ -459,6 +464,7 @@ export function ExpenseTable({
   const [editError, setEditError] = useState<string | null>(null);
 
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [showStatementModal, setShowStatementModal] = useState(false);
   const [bulkText, setBulkText] = useState("");
   const [showMobileAddModal, setShowMobileAddModal] = useState(false);
   const [pendingDeleteExpense, setPendingDeleteExpense] =
@@ -480,6 +486,8 @@ export function ExpenseTable({
     let homeTotal = 0;
     let rapidoCount = 0;
     let rapidoTotal = 0;
+    let emiCount = 0;
+    let emiTotal = 0;
 
     for (const item of expenses) {
       const amount = Number.isFinite(item.amount) ? item.amount : 0;
@@ -495,6 +503,10 @@ export function ExpenseTable({
         rapidoCount += 1;
         rapidoTotal += amount;
       }
+      if (isEmiExpense(item)) {
+        emiCount += 1;
+        emiTotal += amount;
+      }
     }
 
     return {
@@ -506,13 +518,17 @@ export function ExpenseTable({
       homeTotal,
       rapidoCount,
       rapidoTotal,
+      emiCount,
+      emiTotal,
     };
   }, [expenses]);
 
   const filteredExpenses = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return expenses.filter((item) => {
-      if (
+      if (categoryFilter === "emi") {
+        if (!isEmiExpense(item)) return false;
+      } else if (
         categoryFilter !== "all" &&
         getExpenseCategory(item.name) !== categoryFilter
       ) {
@@ -661,7 +677,14 @@ export function ExpenseTable({
                 : `${filteredExpenses.length} of ${expenses.length} entries · Total: ${filteredTotal.toFixed(2)}`}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowStatementModal(true)}
+              className="glass-button rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-700 transition dark:text-emerald-300"
+            >
+              Import Statement
+            </button>
             <button
               type="button"
               onClick={() => setShowBulkModal(true)}
@@ -753,6 +776,23 @@ export function ExpenseTable({
             {categoryStats.rapidoTotal.toFixed(2)}
           </button>
 
+          {(categoryStats.emiCount > 0 || categoryFilter === "emi") && (
+            <button
+              type="button"
+              onClick={() =>
+                setCategoryFilter((prev) => (prev === "emi" ? "all" : "emi"))
+              }
+              className={`rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition ${
+                categoryFilter === "emi"
+                  ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                  : "border-indigo-400/60 bg-indigo-500/15 text-indigo-800 hover:bg-indigo-500/25 dark:border-indigo-400/50 dark:bg-indigo-500/20 dark:text-indigo-200 dark:hover:bg-indigo-500/30"
+              }`}
+            >
+              EMI ({categoryStats.emiCount}):{" "}
+              {categoryStats.emiTotal.toFixed(2)}
+            </button>
+          )}
+
           {/* Filter by date & search expenses */}
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <div className="relative flex items-center">
@@ -843,7 +883,9 @@ export function ExpenseTable({
                       ? "Petrol"
                       : categoryFilter === "home"
                         ? "Home"
-                        : "Rapido"
+                        : categoryFilter === "emi"
+                          ? "EMI"
+                          : "Rapido"
                   } expenses in this month.`}
           </span>
           <button
@@ -1363,6 +1405,15 @@ export function ExpenseTable({
             />
           </div>
         </div>
+      )}
+
+      {showStatementModal && (
+        <BankStatementModal
+          existingExpenses={expenses}
+          defaultDate={defaultDate}
+          onClose={() => setShowStatementModal(false)}
+          onImportExpenses={onAddExpensesBulk}
+        />
       )}
 
       {showBulkModal && (

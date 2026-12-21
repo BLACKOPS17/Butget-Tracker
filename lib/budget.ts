@@ -643,7 +643,7 @@ export function validateBudgetData(data: BudgetData): string[] {
   return errors;
 }
 
-export type ExpenseCategoryKey = "home" | "petrol" | "rapido" | "other";
+export type ExpenseCategoryKey = "home" | "petrol" | "rapido" | "emi" | "other";
 
 export interface ExpenseCategorySummary {
   key: ExpenseCategoryKey;
@@ -675,10 +675,14 @@ export interface MonthlyTrendPoint {
 }
 
 /**
- * Classifies an expense into the dashboard/filter buckets by its `name`.
+ * Classifies an expense into the dashboard/filter buckets by its `emi` flag and `name`.
  */
-export function classifyExpenseCategory(name: string): ExpenseCategoryKey {
+export function classifyExpenseCategory(
+  name: string,
+  hasEmi?: boolean
+): ExpenseCategoryKey {
   const lower = name.toLowerCase();
+  if (hasEmi || lower.includes("emi")) return "emi";
   if (lower.includes("petrol")) return "petrol";
   if (lower.includes("home")) return "home";
   if (lower.includes("rapido")) return "rapido";
@@ -686,7 +690,7 @@ export function classifyExpenseCategory(name: string): ExpenseCategoryKey {
 }
 
 /**
- * Aggregates active-month expenses into Home, Petrol, Rapido, and Other buckets.
+ * Aggregates active-month expenses into Home, Petrol, Rapido, EMI, and Other buckets.
  */
 export function getExpenseCategoryTotals(
   expenses: Expense[]
@@ -695,12 +699,13 @@ export function getExpenseCategoryTotals(
     home: { key: "home", label: "Home", count: 0, total: 0, paidTotal: 0 },
     petrol: { key: "petrol", label: "Petrol", count: 0, total: 0, paidTotal: 0 },
     rapido: { key: "rapido", label: "Rapido", count: 0, total: 0, paidTotal: 0 },
+    emi: { key: "emi", label: "EMI", count: 0, total: 0, paidTotal: 0 },
     other: { key: "other", label: "Other", count: 0, total: 0, paidTotal: 0 },
   };
 
   for (const item of expenses) {
     const amount = Number.isFinite(item.amount) ? item.amount : 0;
-    const key = classifyExpenseCategory(item.name);
+    const key = classifyExpenseCategory(item.name, Boolean(item.emi));
     buckets[key].count += 1;
     buckets[key].total += amount;
     if (isExpensePaid(item)) {
@@ -708,7 +713,13 @@ export function getExpenseCategoryTotals(
     }
   }
 
-  return [buckets.home, buckets.petrol, buckets.rapido, buckets.other];
+  return [
+    buckets.home,
+    buckets.petrol,
+    buckets.rapido,
+    buckets.emi,
+    buckets.other,
+  ];
 }
 
 /**
