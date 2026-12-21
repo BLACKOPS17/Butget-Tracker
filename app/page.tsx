@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DashboardView } from "@/components/DashboardView";
 import { ExpenseTable } from "@/components/ExpenseTable";
 import { LeaveTrackerCard } from "@/components/LeaveTrackerCard";
 import { LoginButton } from "@/components/LoginButton";
@@ -132,6 +133,9 @@ export default function Home() {
   const [todayDateKey, setTodayDateKey] = useState<string>("");
   const [newMonthInput, setNewMonthInput] = useState<string>("");
   const [mobileTab, setMobileTab] = useState<MobileTab>("expenses");
+  const [desktopView, setDesktopView] = useState<"tracker" | "dashboard">(
+    "tracker"
+  );
   const [rapidoToggleByMonth, setRapidoToggleByMonth] = useState<
     Record<string, boolean>
   >({});
@@ -884,6 +888,54 @@ export default function Home() {
 
           {/* Full Desktop Header Actions (>= md) */}
           <div className="hidden flex-wrap items-center gap-2 md:flex">
+            {token && !isLoading && monthKeys.length > 0 && (
+              <div
+                role="tablist"
+                aria-label="Desktop View"
+                className="flex items-center rounded-xl bg-slate-900/5 p-0.5 ring-1 ring-slate-300/40 dark:bg-white/5 dark:ring-white/10"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={desktopView === "tracker"}
+                  onClick={() => setDesktopView("tracker")}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    desktopView === "tracker"
+                      ? "bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  Tracker
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={desktopView === "dashboard"}
+                  onClick={() => setDesktopView("dashboard")}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    desktopView === "dashboard"
+                      ? "bg-cyan-500 text-white shadow-sm shadow-cyan-500/30"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 19h16M7 16v-5m5 5V7m5 9v-3"
+                    />
+                  </svg>
+                  Dashboard
+                </button>
+              </div>
+            )}
             <ThemeToggle />
             {canInstall && !isStandalone && (
               <button
@@ -1085,7 +1137,31 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+            {/* Dashboard Flowchart & Graphs (desktop top menu / mobile bottom tab) */}
+            <div
+              className={`${
+                effectiveMobileTab === "dashboard" ? "block" : "hidden"
+              } ${desktopView === "dashboard" ? "md:block" : "md:hidden"}`}
+            >
+              <DashboardView
+                budget={budget}
+                monthKeys={monthKeys}
+                activeMonthKey={activeMonthKey}
+                showRapido={showRapido}
+                onSelectMonth={(key) => {
+                  setSelectedMonth(key);
+                  setMonthError(null);
+                }}
+              />
+            </div>
+
+            <div
+              className={`${
+                effectiveMobileTab === "dashboard" ? "hidden" : "grid"
+              } ${
+                desktopView === "dashboard" ? "md:hidden" : "md:grid"
+              } grid-cols-1 gap-4 md:grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]`}
+            >
               {/* Left main area: Expense table, Rapido earnings & Leave notes */}
               <div className="order-2 min-w-0 space-y-4 lg:order-1">
                 <div

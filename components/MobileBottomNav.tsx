@@ -1,6 +1,12 @@
 "use client";
 
-export type MobileTab = "expenses" | "rapido" | "leave" | "summary" | "more";
+export type MobileTab =
+  | "expenses"
+  | "rapido"
+  | "leave"
+  | "dashboard"
+  | "summary"
+  | "more";
 
 interface MobileBottomNavProps {
   activeTab: MobileTab;
@@ -12,13 +18,14 @@ interface MobileBottomNavProps {
 interface TabConfig {
   id: MobileTab;
   label: string;
-  accent: "blue" | "yellow" | "red" | "emerald" | "violet";
+  accent: "blue" | "yellow" | "red" | "cyan" | "emerald" | "violet";
 }
 
 const ACTIVE_CIRCLE_CLASSES: Record<TabConfig["accent"], string> = {
   blue: "bg-blue-600 text-white shadow-blue-600/40",
   yellow: "bg-amber-400 text-slate-950 shadow-amber-400/40",
   red: "bg-rose-500 text-white shadow-rose-500/40",
+  cyan: "bg-cyan-500 text-white shadow-cyan-500/40",
   emerald: "bg-emerald-500 text-white shadow-emerald-500/40",
   violet: "bg-violet-600 text-white shadow-violet-600/40",
 };
@@ -73,6 +80,23 @@ function TabIcon({ id }: { id: MobileTab }) {
             strokeLinecap="round"
             strokeLinejoin="round"
             d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+          />
+        </svg>
+      );
+    case "dashboard":
+      return (
+        <svg
+          className="h-5 w-5"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M4 19h16M7 16v-5m5 5V7m5 9v-3"
           />
         </svg>
       );
@@ -137,6 +161,7 @@ export function MobileBottomNav({
     tabs.push({ id: "leave", label: "Leave", accent: "red" });
   }
 
+  tabs.push({ id: "dashboard", label: "Dashboard", accent: "cyan" });
   tabs.push({ id: "summary", label: "Summary", accent: "emerald" });
   tabs.push({ id: "more", label: "More", accent: "violet" });
 

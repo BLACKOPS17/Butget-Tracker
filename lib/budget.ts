@@ -642,3 +642,274 @@ export function validateBudgetData(data: BudgetData): string[] {
 
   return errors;
 }
+
+export type ExpenseCategoryKey = "home" | "petrol" | "rapido" | "other";
+
+export interface ExpenseCategorySummary {
+  key: ExpenseCategoryKey;
+  label: string;
+  count: number;
+  total: number;
+  paidTotal: number;
+}
+
+export interface DailyCashFlowPoint {
+  date: string;
+  label: string;
+  spent: number;
+  paidSpent: number;
+  rapidoEarned: number;
+}
+
+export interface MonthlyTrendPoint {
+  monthKey: string;
+  label: string;
+  shortLabel: string;
+  salary: number;
+  rapido: number;
+  extra: number;
+  earned: number;
+  paid: number;
+  pending: number;
+  balance: number;
+}
+
+/**
+ * Classifies an expense into the dashboard/filter buckets by its `name`.
+ */
+export function classifyExpenseCategory(name: string): ExpenseCategoryKey {
+  const lower = name.toLowerCase();
+  if (lower.includes("petrol")) return "petrol";
+  if (lower.includes("home")) return "home";
+  if (lower.includes("rapido")) return "rapido";
+  return "other";
+}
+
+/**
+ * Aggregates active-month expenses into Home, Petrol, Rapido, and Other buckets.
+ */
+export function getExpenseCategoryTotals(
+  expenses: Expense[]
+): ExpenseCategorySummary[] {
+  const buckets: Record<ExpenseCategoryKey, ExpenseCategorySummary> = {
+    home: { key: "home", label: "Home", count: 0, total: 0, paidTotal: 0 },
+    petrol: { key: "petrol", label: "Petrol", count: 0, total: 0, paidTotal: 0 },
+    rapido: { key: "rapido", label: "Rapido", count: 0, total: 0, paidTotal: 0 },
+    other: { key: "other", label: "Other", count: 0, total: 0, paidTotal: 0 },
+  };
+
+  for (const item of expenses) {
+    const amount = Number.isFinite(item.amount) ? item.amount : 0;
+    const key = classifyExpenseCategory(item.name);
+    buckets[key].count += 1;
+    buckets[key].total += amount;
+    if (isExpensePaid(item)) {
+      buckets[key].paidTotal += amount;
+    }
+  }
+
+  return [buckets.home, buckets.petrol, buckets.rapido, buckets.other];
+}
+
+/**
+ * Groups expenses and optional Rapido earnings by date ("YYYY-MM-DD"), sorted ascending.
+ */
+export function getDailyCashFlow(
+  expenses: Expense[],
+  rapidoEarnings: RapidoEarning[],
+  includeRapido: boolean
+): DailyCashFlowPoint[] {
+  const byDate = new Map<
+    string,
+    { spent: number; paidSpent: number; rapidoEarned: number }
+  >();
+
+  const getOrCreate = (dateKey: string) => {
+    let entry = byDate.get(dateKey);
+    if (!entry) {
+      entry = { spent: 0, paidSpent: 0, rapidoEarned: 0 };
+      byDate.set(dateKey, entry);
+    }
+    return entry;
+  };
+
+  for (const expense of expenses) {
+    const dateKey = expense.date?.trim() || "undated";
+    const amount = Number.isFinite(expense.amount) ? expense.amount : 0;
+    const entry = getOrCreate(dateKey);
+    entry.spent += amount;
+    if (isExpensePaid(expense)) {
+      entry.paidSpent += amount;
+    }
+  }
+
+  if (includeRapido) {
+    for (const earning of rapidoEarnings) {
+      const dateKey = earning.date?.trim() || "undated";
+      const amount = Number.isFinite(earning.amount) ? earning.amount : 0;
+      const entry = getOrCreate(dateKey);
+      entry.rapidoEarned += amount;
+    }
+  }
+
+  return Array.from(byDate.entries())
+    .sort(([a], [b]) => {
+      if (a === "undated") return 1;
+      if (b === "undated") return -1;
+      return a.localeCompare(b);
+    })
+    .map(([date, values]) => ({
+      date,
+      label: date === "undated" ? "No date" : formatShortDateLabel(date),
+      spent: Math.round(values.spent * 100) / 100,
+      paidSpent: Math.round(values.paidSpent * 100) / 100,
+      rapidoEarned: Math.round(values.rapidoEarned * 100) / 100,
+    }));
+}
+
+/**
+ * Computes chronological month-over-month Earned / Paid / Pending / Balance totals.
+ */
+export function getMonthlyTrend(
+  data: BudgetData,
+  includeRapido: boolean
+): MonthlyTrendPoint[] {
+  return Object.keys(data.months)
+    .sort((a, b) => a.localeCompare(b))
+    .map((monthKey) => {
+      const m = data.months[monthKey];
+      const totals = getMonthTotals(
+        m.salary,
+        m.extra,
+        m.expenses,
+        m.rapidoEarnings,
+        includeRapido
+      );
+      const label = formatMonthLabel(monthKey);
+      const shortLabel = isValidMonthKey(monthKey)
+        ? new Date(
+            Number(monthKey.slice(0, 4)),
+            Number(monthKey.slice(5, 7)) - 1,
+            1
+          ).toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+        : monthKey;
+
+      return {
+        monthKey,
+        label,
+        shortLabel,
+        salary: Math.round(totals.safeSalary * 100) / 100,
+        rapido: Math.round((includeRapido ? totals.totalRapidoEarned : 0) * 100) / 100,
+        extra: Math.round(totals.safeExtra * 100) / 100,
+        earned: Math.round(totals.totalCash * 100) / 100,
+        paid: Math.round(totals.paidExpenses * 100) / 100,
+        pending: Math.round(totals.pendingExpenses * 100) / 100,
+        balance: Math.round(totals.balance * 100) / 100,
+      };
+    });
+}
+
+export interface EmiItemSummary {
+  id: string;
+  name: string;
+  status: string;
+  isPaidThisMonth: boolean;
+  monthlyAmount: number;
+  monthsPaid: number;
+  totalMonths: number;
+  remainingMonths: number;
+  paidAmount: number;
+  remainingAmount: number;
+  totalAmount: number;
+  progressPct: number;
+  isCompleted: boolean;
+}
+
+export interface EmiSummary {
+  items: EmiItemSummary[];
+  count: number;
+  paidThisMonthCount: number;
+  pendingThisMonthCount: number;
+  completedCount: number;
+  monthlyEmiTotal: number;
+  totalPaidAmount: number;
+  totalRemainingAmount: number;
+  totalContractAmount: number;
+  overallProgressPct: number;
+}
+
+/**
+ * Aggregates EMI payoff progress and totals across all EMI-tracked expenses in a month.
+ */
+export function getEmiSummary(expenses: Expense[]): EmiSummary {
+  const items: EmiItemSummary[] = [];
+  let paidThisMonthCount = 0;
+  let pendingThisMonthCount = 0;
+  let completedCount = 0;
+  let monthlyEmiTotal = 0;
+  let totalPaidAmount = 0;
+  let totalRemainingAmount = 0;
+
+  for (const expense of expenses) {
+    if (!expense.emi) continue;
+
+    const monthlyAmount = Number.isFinite(expense.amount)
+      ? Math.max(0, expense.amount)
+      : 0;
+    const totalMonths = Math.max(1, expense.emi.totalMonths);
+    const monthsPaid = Math.min(totalMonths, Math.max(0, expense.emi.monthsPaid));
+    const remainingMonths = Math.max(0, totalMonths - monthsPaid);
+    const paidAmount = Math.round(monthsPaid * monthlyAmount * 100) / 100;
+    const remainingAmount =
+      Math.round(getEmiRemainingAmount(expense) * 100) / 100;
+    const totalAmount = Math.round((paidAmount + remainingAmount) * 100) / 100;
+    const progressPct =
+      totalMonths > 0 ? Math.min(100, (monthsPaid / totalMonths) * 100) : 0;
+    const isCompleted = remainingMonths === 0;
+    const paidThisMonth = isExpensePaid(expense);
+
+    if (paidThisMonth) paidThisMonthCount += 1;
+    else pendingThisMonthCount += 1;
+    if (isCompleted) completedCount += 1;
+
+    monthlyEmiTotal += monthlyAmount;
+    totalPaidAmount += paidAmount;
+    totalRemainingAmount += remainingAmount;
+
+    items.push({
+      id: expense.id,
+      name: expense.name,
+      status: expense.status,
+      isPaidThisMonth: paidThisMonth,
+      monthlyAmount,
+      monthsPaid,
+      totalMonths,
+      remainingMonths,
+      paidAmount,
+      remainingAmount,
+      totalAmount,
+      progressPct,
+      isCompleted,
+    });
+  }
+
+  const totalContractAmount =
+    Math.round((totalPaidAmount + totalRemainingAmount) * 100) / 100;
+  const overallProgressPct =
+    totalContractAmount > 0
+      ? Math.min(100, (totalPaidAmount / totalContractAmount) * 100)
+      : 0;
+
+  return {
+    items,
+    count: items.length,
+    paidThisMonthCount,
+    pendingThisMonthCount,
+    completedCount,
+    monthlyEmiTotal: Math.round(monthlyEmiTotal * 100) / 100,
+    totalPaidAmount: Math.round(totalPaidAmount * 100) / 100,
+    totalRemainingAmount: Math.round(totalRemainingAmount * 100) / 100,
+    totalContractAmount,
+    overallProgressPct,
+  };
+}
