@@ -122,13 +122,218 @@ interface FlowNodeItem {
   sublabel?: string;
 }
 
+interface DailyBarPoint {
+  date: string;
+  label: string;
+  value: number;
+  subDetail?: string;
+}
+
+interface DailyBarChartProps {
+  title: string;
+  subtitle: string;
+  legendLabel: string;
+  detailLabel: string;
+  emptyMessage: string;
+  points: DailyBarPoint[];
+  selectedDate: string | null;
+  onSelectDate: (date: string | null) => void;
+  totalValue: number;
+  barClassName: string;
+  dotClassName: string;
+  valueTextClassName: string;
+  detailTextClassName: string;
+  axisAriaLabel: string;
+}
+
+/**
+ * Reusable single-series daily bar chart.
+ * Each day renders its bar, compact value label, and date label inside the
+ * same column button so labels can never drift out of alignment with bars.
+ */
+function DailyBarChart({
+  title,
+  subtitle,
+  legendLabel,
+  detailLabel,
+  emptyMessage,
+  points,
+  selectedDate,
+  onSelectDate,
+  totalValue,
+  barClassName,
+  dotClassName,
+  valueTextClassName,
+  detailTextClassName,
+  axisAriaLabel,
+}: DailyBarChartProps) {
+  const maxValue = useMemo(
+    () => points.reduce((max, point) => Math.max(max, point.value), 0),
+    [points]
+  );
+
+  const axisMax = useMemo(() => getNiceAxisMax(maxValue), [maxValue]);
+
+  const ticks = useMemo(
+    () => [axisMax, axisMax * 0.75, axisMax * 0.5, axisMax * 0.25, 0],
+    [axisMax]
+  );
+
+  const activePoint =
+    points.find((point) => point.date === selectedDate) ?? null;
+
+  return (
+    <section className="glass-surface flex flex-col gap-3 rounded-2xl p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            {title}
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {subtitle}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5">
+            <span className={`h-2.5 w-2.5 rounded-sm ${dotClassName}`} />
+            {legendLabel}
+          </span>
+          <span className="rounded-md bg-slate-900/5 px-2 py-0.5 font-mono text-[10px] tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+            Total: {formatCurrency(totalValue)}
+          </span>
+          <span className="rounded-md bg-slate-900/5 px-2 py-0.5 font-mono text-[10px] tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-400">
+            Range: 0 – {formatAxisTick(axisMax)}
+          </span>
+        </div>
+      </div>
+
+      {points.length === 0 ? (
+        <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+          {emptyMessage}
+        </p>
+      ) : (
+        <>
+          <div className="flex items-start gap-2">
+            {/* Scrollable columns: each column owns its bar and its date label */}
+            <div className="min-w-0 flex-1 overflow-x-auto pb-1">
+              <div className="relative inline-flex min-w-full items-stretch gap-2 px-1 align-top">
+                {/* Horizontal dashed gridlines aligned strictly to the h-44 bar slot (below pt-5) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1 top-5 flex h-44 flex-col justify-between"
+                >
+                  {ticks.map((tick, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        tick === 0
+                          ? "w-full border-b border-slate-300/80 dark:border-white/20"
+                          : "w-full border-b border-dashed border-slate-200/80 dark:border-white/10"
+                      }
+                    />
+                  ))}
+                </div>
+
+                {points.map((point) => {
+                  const barPct = Math.max(
+                    point.value > 0 ? 4 : 0,
+                    (point.value / axisMax) * 100
+                  );
+                  const isSelected = selectedDate === point.date;
+
+                  return (
+                    <button
+                      key={point.date}
+                      type="button"
+                      onClick={() =>
+                        onSelectDate(isSelected ? null : point.date)
+                      }
+                      aria-pressed={isSelected}
+                      title={`${point.label} — ${detailLabel}: ${formatCurrency(point.value)}${point.subDetail ? ` (${point.subDetail})` : ""}`}
+                      className={`group relative z-10 flex min-w-[76px] shrink-0 grow basis-auto cursor-pointer flex-col items-center rounded-lg px-1 pt-5 pb-1 transition ${
+                        isSelected
+                          ? "bg-slate-900/8 ring-1 ring-slate-300/60 dark:bg-white/10 dark:ring-white/20"
+                          : "hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <div className="relative h-44 w-full">
+                        {point.value > 0 && (
+                          <span
+                            style={{ bottom: `calc(${barPct}% + 3px)` }}
+                            className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] font-semibold leading-none tabular-nums ${valueTextClassName}`}
+                          >
+                            {formatCompactCurrency(point.value)}
+                          </span>
+                        )}
+                        <div
+                          className={`absolute bottom-0 left-1/2 w-6 -translate-x-1/2 rounded-t-md transition-all duration-300 sm:w-7 ${barClassName}`}
+                          style={{ height: `${barPct}%` }}
+                        />
+                      </div>
+
+                      <span
+                        className={`mt-1.5 whitespace-nowrap text-center text-[10px] font-medium ${
+                          isSelected
+                            ? "font-semibold text-slate-900 dark:text-white"
+                            : "text-slate-500 dark:text-slate-400"
+                        }`}
+                      >
+                        {point.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right-side Amount Range (Y-axis), aligned with top-5 h-44 */}
+            <div
+              aria-label={axisAriaLabel}
+              className="mt-5 flex h-44 shrink-0 flex-col justify-between border-l border-slate-200/70 pl-2 text-right font-mono text-[10px] font-medium tabular-nums text-slate-500 dark:border-white/10 dark:text-slate-400"
+            >
+              {ticks.map((tick, idx) => (
+                <span key={idx} className="leading-none">
+                  {formatAxisTick(tick)}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {activePoint ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/5 px-3 py-1.5 text-xs dark:bg-white/5">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {activePoint.label}
+              </span>
+              <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                <span className={detailTextClassName}>
+                  {detailLabel}: {formatCurrency(activePoint.value)}
+                </span>
+                {activePoint.subDetail && (
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {activePoint.subDetail}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              Tap or click any bar to inspect that day&apos;s total.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /**
  * Responsive dashboard displaying:
  * 1. KPI summary strip
  * 2. Cash-flow flowchart (Salary / Extra / Rapido -> Total Earned -> Paid / Pending / Balance -> Categories)
  * 3. Expense category donut chart
- * 4. Daily spending vs. Rapido earnings bar chart
- * 5. Month-over-month trend chart
+ * 4. Separate Day Spend and optional Rapido Earnings bar charts
+ * 5. EMI overview & payoff progress
+ * 6. Month-over-month trend chart
  */
 export function DashboardView({
   budget,
@@ -139,7 +344,10 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [donutMode, setDonutMode] = useState<"all" | "paid">("all");
   const [hoveredFlowId, setHoveredFlowId] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [selectedSpendDay, setSelectedSpendDay] = useState<string | null>(null);
+  const [selectedRapidoDay, setSelectedRapidoDay] = useState<string | null>(
+    null
+  );
 
   const activeMonth = budget.months[activeMonthKey];
 
@@ -291,33 +499,54 @@ export function DashboardView({
     return { items, total, radius, circumference, slices };
   }, [categories, donutMode]);
 
-  const maxDailyValue = useMemo(
+  const daySpendPoints = useMemo<DailyBarPoint[]>(
     () =>
-      dailyFlow.reduce(
-        (max, point) => Math.max(max, point.spent, point.rapidoEarned),
-        0
-      ),
+      dailyFlow
+        .filter((point) => point.spent > 0)
+        .map((point) => {
+          const pendingForDay =
+            Math.round((point.spent - point.paidSpent) * 100) / 100;
+          const subDetail =
+            pendingForDay > 0
+              ? `Paid: ${formatCurrency(point.paidSpent)} · Pending: ${formatCurrency(pendingForDay)}`
+              : undefined;
+          return {
+            date: point.date,
+            label: point.label,
+            value: point.spent,
+            subDetail,
+          };
+        }),
     [dailyFlow]
   );
 
-  const dailyAxisMax = useMemo(
-    () => getNiceAxisMax(maxDailyValue),
-    [maxDailyValue]
+  const daySpendTotal = useMemo(
+    () =>
+      Math.round(
+        daySpendPoints.reduce((sum, point) => sum + point.value, 0) * 100
+      ) / 100,
+    [daySpendPoints]
   );
 
-  const dailyTicks = useMemo(
-    () => [
-      dailyAxisMax,
-      dailyAxisMax * 0.75,
-      dailyAxisMax * 0.5,
-      dailyAxisMax * 0.25,
-      0,
-    ],
-    [dailyAxisMax]
+  const rapidoDailyPoints = useMemo<DailyBarPoint[]>(
+    () =>
+      dailyFlow
+        .filter((point) => point.rapidoEarned > 0)
+        .map((point) => ({
+          date: point.date,
+          label: point.label,
+          value: point.rapidoEarned,
+        })),
+    [dailyFlow]
   );
 
-  const activeDayDetail =
-    dailyFlow.find((point) => point.date === selectedDay) ?? null;
+  const rapidoDailyTotal = useMemo(
+    () =>
+      Math.round(
+        rapidoDailyPoints.reduce((sum, point) => sum + point.value, 0) * 100
+      ) / 100,
+    [rapidoDailyPoints]
+  );
 
   const maxTrendValue = useMemo(
     () =>
@@ -384,7 +613,8 @@ export function DashboardView({
             id="dashboard-month-select"
             value={activeMonthKey}
             onChange={(e) => {
-              setSelectedDay(null);
+              setSelectedSpendDay(null);
+              setSelectedRapidoDay(null);
               onSelectMonth(e.target.value);
             }}
             className="glass-input rounded-lg px-2.5 py-1.5 text-xs font-medium"
@@ -875,295 +1105,176 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Donut + Daily Bar Grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Category Donut Chart */}
-        <section className="glass-surface flex flex-col gap-4 rounded-2xl p-4 sm:p-5 lg:col-span-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Expense Categories
-            </h3>
-            <div className="flex items-center rounded-lg bg-slate-900/5 p-0.5 text-[11px] font-medium dark:bg-white/10">
-              <button
-                type="button"
-                onClick={() => setDonutMode("all")}
-                className={`rounded-md px-2 py-0.5 transition ${
-                  donutMode === "all"
-                    ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
-                    : "text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setDonutMode("paid")}
-                className={`rounded-md px-2 py-0.5 transition ${
-                  donutMode === "paid"
-                    ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
-                    : "text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                Paid Only
-              </button>
-            </div>
+      {/* Category Donut Chart */}
+      <section className="glass-surface flex flex-col gap-4 rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Expense Categories
+          </h3>
+          <div className="flex items-center rounded-lg bg-slate-900/5 p-0.5 text-[11px] font-medium dark:bg-white/10">
+            <button
+              type="button"
+              onClick={() => setDonutMode("all")}
+              className={`rounded-md px-2 py-0.5 transition ${
+                donutMode === "all"
+                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
+                  : "text-slate-600 dark:text-slate-400"
+              }`}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => setDonutMode("paid")}
+              className={`rounded-md px-2 py-0.5 transition ${
+                donutMode === "paid"
+                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
+                  : "text-slate-600 dark:text-slate-400"
+              }`}
+            >
+              Paid Only
+            </button>
           </div>
+        </div>
 
-          {donutData.total === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-              No {donutMode === "paid" ? "paid " : ""}expenses recorded for this
-              month yet.
-            </p>
-          ) : (
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
-              <svg
-                width="168"
-                height="168"
-                viewBox="0 0 168 168"
-                className="shrink-0"
-                role="img"
-                aria-label="Expense category donut chart"
-              >
+        {donutData.total === 0 ? (
+          <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+            No {donutMode === "paid" ? "paid " : ""}expenses recorded for this
+            month yet.
+          </p>
+        ) : (
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:justify-start sm:gap-10">
+            <svg
+              width="168"
+              height="168"
+              viewBox="0 0 168 168"
+              className="shrink-0"
+              role="img"
+              aria-label="Expense category donut chart"
+            >
+              <circle
+                cx="84"
+                cy="84"
+                r={donutData.radius}
+                fill="none"
+                className="stroke-slate-200/70 dark:stroke-white/10"
+                strokeWidth="22"
+              />
+              {donutData.slices.map((slice) => (
                 <circle
+                  key={slice.key}
                   cx="84"
                   cy="84"
                   r={donutData.radius}
                   fill="none"
-                  className="stroke-slate-200/70 dark:stroke-white/10"
+                  stroke={CATEGORY_COLORS[slice.key].stroke}
                   strokeWidth="22"
-                />
-                {donutData.slices.map((slice) => (
-                  <circle
-                    key={slice.key}
-                    cx="84"
-                    cy="84"
-                    r={donutData.radius}
-                    fill="none"
-                    stroke={CATEGORY_COLORS[slice.key].stroke}
-                    strokeWidth="22"
-                    strokeDasharray={`${slice.dash} ${donutData.circumference}`}
-                    strokeDashoffset={slice.offset}
-                    transform="rotate(-90 84 84)"
-                    className="transition-all duration-300"
-                  >
-                    <title>
-                      {slice.label}: {formatCurrency(slice.value)} (
-                      {formatPct(slice.value, donutData.total)})
-                    </title>
-                  </circle>
-                ))}
-                <text
-                  x="84"
-                  y="79"
-                  textAnchor="middle"
-                  className="fill-slate-500 text-[10px] font-medium uppercase tracking-wider dark:fill-slate-400"
+                  strokeDasharray={`${slice.dash} ${donutData.circumference}`}
+                  strokeDashoffset={slice.offset}
+                  transform="rotate(-90 84 84)"
+                  className="transition-all duration-300"
                 >
-                  {donutMode === "paid" ? "Paid" : "Total"}
-                </text>
-                <text
-                  x="84"
-                  y="97"
-                  textAnchor="middle"
-                  className="fill-slate-900 text-[15px] font-bold tabular-nums dark:fill-white"
+                  <title>
+                    {slice.label}: {formatCurrency(slice.value)} (
+                    {formatPct(slice.value, donutData.total)})
+                  </title>
+                </circle>
+              ))}
+              <text
+                x="84"
+                y="79"
+                textAnchor="middle"
+                className="fill-slate-500 text-[10px] font-medium uppercase tracking-wider dark:fill-slate-400"
+              >
+                {donutMode === "paid" ? "Paid" : "Total"}
+              </text>
+              <text
+                x="84"
+                y="97"
+                textAnchor="middle"
+                className="fill-slate-900 text-[15px] font-bold tabular-nums dark:fill-white"
+              >
+                {formatCurrency(donutData.total)}
+              </text>
+            </svg>
+
+            <ul className="w-full space-y-2.5 text-xs sm:max-w-lg">
+              {donutData.items.map((item) => (
+                <li
+                  key={item.key}
+                  className="flex items-center justify-between gap-2"
                 >
-                  {formatCurrency(donutData.total)}
-                </text>
-              </svg>
-
-              <ul className="w-full space-y-2 text-xs">
-                {donutData.items.map((item) => (
-                  <li
-                    key={item.key}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full ${CATEGORY_COLORS[item.key].dot}`}
-                      />
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                        {item.label}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        ({item.count})
-                      </span>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {formatCurrency(item.value)}
-                      </span>
-                      <span className="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {formatPct(item.value, donutData.total)}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        {/* Daily Spending vs Rapido Earnings Bar Chart */}
-        <section className="glass-surface flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Daily Activity
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Spending{showRapido ? " vs. Rapido earnings" : ""} by date
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-blue-500" />
-                Spent
-              </span>
-              {showRapido && (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
-                  Rapido
-                </span>
-              )}
-              <span className="rounded-md bg-slate-900/5 px-2 py-0.5 font-mono text-[10px] tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-400">
-                Range: 0 – {formatAxisTick(dailyAxisMax)}
-              </span>
-            </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${CATEGORY_COLORS[item.key].dot}`}
+                    />
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {item.label}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      ({item.count})
+                    </span>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {formatCurrency(item.value)}
+                    </span>
+                    <span className="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      {formatPct(item.value, donutData.total)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
+        )}
+      </section>
 
-          {dailyFlow.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-              Add expenses{showRapido ? " or Rapido entries" : ""} to see daily
-              bars.
-            </p>
-          ) : (
-            <>
-              <div className="flex items-stretch gap-2">
-                <div className="min-w-0 flex-1 overflow-x-auto pb-1">
-                  <div
-                    className="px-1"
-                    style={{
-                      minWidth: `${Math.max(dailyFlow.length * 46, 260)}px`,
-                    }}
-                  >
-                    {/* Plot area (bars + horizontal dashed gridlines aligned with right-side range) */}
-                    <div className="relative h-44">
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex flex-col justify-between"
-                      >
-                        {dailyTicks.map((tick, idx) => (
-                          <div
-                            key={idx}
-                            className={
-                              tick === 0
-                                ? "w-full border-b border-slate-300/80 dark:border-white/20"
-                                : "w-full border-b border-dashed border-slate-200/80 dark:border-white/10"
-                            }
-                          />
-                        ))}
-                      </div>
+      {/* Daily Activity: segregated into Day Spend and Rapido Earnings charts */}
+      <div className="space-y-4">
+        <DailyBarChart
+          title="Day Spend"
+          subtitle={
+            daySpendPoints.length === 0
+              ? "Daily spending by date"
+              : `Daily spending across ${daySpendPoints.length} ${daySpendPoints.length === 1 ? "day" : "days"}`
+          }
+          legendLabel="Spent"
+          detailLabel="Spent"
+          emptyMessage="Add expenses with amounts to see daily spending bars."
+          points={daySpendPoints}
+          selectedDate={selectedSpendDay}
+          onSelectDate={setSelectedSpendDay}
+          totalValue={daySpendTotal}
+          barClassName="bg-blue-500/90 group-hover:bg-blue-500"
+          dotClassName="bg-blue-500"
+          valueTextClassName="text-blue-700 dark:text-blue-300"
+          detailTextClassName="text-blue-700 dark:text-blue-300"
+          axisAriaLabel="Daily spending range axis"
+        />
 
-                      <div className="relative z-10 flex h-full items-stretch gap-2">
-                        {dailyFlow.map((point) => {
-                          const spentPct = Math.max(
-                            point.spent > 0 ? 4 : 0,
-                            (point.spent / dailyAxisMax) * 100
-                          );
-                          const rapidoPct = Math.max(
-                            point.rapidoEarned > 0 ? 4 : 0,
-                            (point.rapidoEarned / dailyAxisMax) * 100
-                          );
-                          const isSelected = selectedDay === point.date;
-
-                          return (
-                            <button
-                              key={point.date}
-                              type="button"
-                              onClick={() =>
-                                setSelectedDay((prev) =>
-                                  prev === point.date ? null : point.date
-                                )
-                              }
-                              title={`${point.label} — Spent: ${formatCurrency(point.spent)}${showRapido ? ` · Rapido: ${formatCurrency(point.rapidoEarned)}` : ""}`}
-                              className={`group flex h-full flex-1 flex-col items-center justify-end rounded-t-lg px-1 pt-1 transition ${
-                                isSelected
-                                  ? "bg-slate-900/5 dark:bg-white/10"
-                                  : "hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.05]"
-                              }`}
-                            >
-                              <div className="flex h-full w-full items-end justify-center gap-1">
-                                <div
-                                  className="w-3 rounded-t bg-blue-500/90 transition-all duration-300 group-hover:bg-blue-500 sm:w-3.5"
-                                  style={{ height: `${spentPct}%` }}
-                                />
-                                {showRapido && (
-                                  <div
-                                    className="w-3 rounded-t bg-amber-400/90 transition-all duration-300 group-hover:bg-amber-400 sm:w-3.5"
-                                    style={{ height: `${rapidoPct}%` }}
-                                  />
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Date labels directly under each bar */}
-                    <div className="mt-1.5 flex gap-2">
-                      {dailyFlow.map((point) => (
-                        <span
-                          key={`lbl-${point.date}`}
-                          className={`flex-1 whitespace-nowrap text-center text-[10px] font-medium ${
-                            selectedDay === point.date
-                              ? "text-slate-900 dark:text-white"
-                              : "text-slate-500 dark:text-slate-400"
-                          }`}
-                        >
-                          {point.label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right-side Amount Range (Y-axis) */}
-                <div
-                  aria-label="Daily amount range axis"
-                  className="flex h-44 shrink-0 flex-col justify-between border-l border-slate-200/70 pl-2 text-right font-mono text-[10px] font-medium tabular-nums text-slate-500 dark:border-white/10 dark:text-slate-400"
-                >
-                  {dailyTicks.map((tick, idx) => (
-                    <span key={idx} className="leading-none">
-                      {formatAxisTick(tick)}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {activeDayDetail ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/5 px-3 py-1.5 text-xs dark:bg-white/5">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {activeDayDetail.label}
-                  </span>
-                  <div className="flex items-center gap-3 tabular-nums">
-                    <span className="text-blue-700 dark:text-blue-300">
-                      Spent: {formatCurrency(activeDayDetail.spent)}
-                    </span>
-                    {showRapido && (
-                      <span className="text-amber-700 dark:text-amber-300">
-                        Rapido: {formatCurrency(activeDayDetail.rapidoEarned)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Tap or click any bar to inspect that day&apos;s totals.
-                </p>
-              )}
-            </>
-          )}
-        </section>
+        {showRapido && (
+          <DailyBarChart
+            title="Rapido Earnings"
+            subtitle={
+              rapidoDailyPoints.length === 0
+                ? "Daily Rapido earnings by date"
+                : `Daily Rapido earnings across ${rapidoDailyPoints.length} ${rapidoDailyPoints.length === 1 ? "day" : "days"}`
+            }
+            legendLabel="Rapido"
+            detailLabel="Rapido"
+            emptyMessage="Add Rapido entries to see daily earning bars."
+            points={rapidoDailyPoints}
+            selectedDate={selectedRapidoDay}
+            onSelectDate={setSelectedRapidoDay}
+            totalValue={rapidoDailyTotal}
+            barClassName="bg-amber-400/90 group-hover:bg-amber-400"
+            dotClassName="bg-amber-400"
+            valueTextClassName="text-amber-700 dark:text-amber-300"
+            detailTextClassName="text-amber-700 dark:text-amber-300"
+            axisAriaLabel="Daily Rapido earnings range axis"
+          />
+        )}
       </div>
 
       {/* EMI Overview & Payoff Progress */}
@@ -1455,7 +1566,8 @@ export function DashboardView({
                         key={point.monthKey}
                         type="button"
                         onClick={() => {
-                          setSelectedDay(null);
+                          setSelectedSpendDay(null);
+                          setSelectedRapidoDay(null);
                           onSelectMonth(point.monthKey);
                         }}
                         title={`${point.label} — ${earnedTooltip}, Paid: ${formatCurrency(point.paid)}, Balance: ${formatCurrency(point.balance)}`}
