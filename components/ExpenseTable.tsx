@@ -51,7 +51,13 @@ interface ExpenseDraft {
 }
 
 type ExpenseCategory = "petrol" | "home" | "rapido" | null;
-type ExpenseCategoryFilter = "all" | "petrol" | "home" | "rapido" | "emi";
+type ExpenseCategoryFilter =
+  | "all"
+  | "petrol"
+  | "home"
+  | "rapido"
+  | "emi"
+  | "other";
 
 function isEmiExpense(expense: Expense): boolean {
   return Boolean(expense.emi) || expense.name.toLowerCase().includes("emi");
@@ -475,6 +481,7 @@ export function ExpenseTable({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [categoryFilter, setCategoryFilter] =
     useState<ExpenseCategoryFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
 
@@ -488,11 +495,13 @@ export function ExpenseTable({
     let rapidoTotal = 0;
     let emiCount = 0;
     let emiTotal = 0;
+    let otherCount = 0;
 
     for (const item of expenses) {
       const amount = Number.isFinite(item.amount) ? item.amount : 0;
       allTotal += amount;
       const category = getExpenseCategory(item.name);
+      const isEmi = isEmiExpense(item);
       if (category === "petrol") {
         petrolCount += 1;
         petrolTotal += amount;
@@ -503,9 +512,12 @@ export function ExpenseTable({
         rapidoCount += 1;
         rapidoTotal += amount;
       }
-      if (isEmiExpense(item)) {
+      if (isEmi) {
         emiCount += 1;
         emiTotal += amount;
+      }
+      if (category === null && !isEmi) {
+        otherCount += 1;
       }
     }
 
@@ -520,17 +532,61 @@ export function ExpenseTable({
       rapidoTotal,
       emiCount,
       emiTotal,
+      otherCount,
     };
   }, [expenses]);
+
+  const statusOptions = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; count: number }>();
+    for (const status of DEFAULT_EXPENSE_STATUSES) {
+      const key = status.trim().toLowerCase();
+      map.set(key, { key, label: status, count: 0 });
+    }
+    for (const item of expenses) {
+      const label = item.status.trim() || "Unknown";
+      const key = label.toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(key, { key, label, count: 1 });
+      }
+    }
+    // Keep the active selection visible if its last matching row was removed.
+    if (statusFilter !== "all" && !map.has(statusFilter)) {
+      map.set(statusFilter, {
+        key: statusFilter,
+        label: statusFilter,
+        count: 0,
+      });
+    }
+    return Array.from(map.values());
+  }, [expenses, statusFilter]);
+
+  const activeStatusLabel =
+    statusFilter === "all"
+      ? null
+      : (statusOptions.find((option) => option.key === statusFilter)?.label ??
+        statusFilter);
 
   const filteredExpenses = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return expenses.filter((item) => {
       if (categoryFilter === "emi") {
         if (!isEmiExpense(item)) return false;
+      } else if (categoryFilter === "other") {
+        if (getExpenseCategory(item.name) !== null || isEmiExpense(item)) {
+          return false;
+        }
       } else if (
         categoryFilter !== "all" &&
         getExpenseCategory(item.name) !== categoryFilter
+      ) {
+        return false;
+      }
+      if (
+        statusFilter !== "all" &&
+        (item.status.trim() || "Unknown").toLowerCase() !== statusFilter
       ) {
         return false;
       }
@@ -538,15 +594,15 @@ export function ExpenseTable({
         return false;
       }
       if (!query) return true;
+      // Only match name, notes, and amount (matching the placeholder) so status
+      // letters like "d" (Paid/Pending) or date digits like "20" don't match every row.
       return (
         item.name.toLowerCase().includes(query) ||
         item.notes.toLowerCase().includes(query) ||
-        item.status.toLowerCase().includes(query) ||
-        (item.date ?? "").toLowerCase().includes(query) ||
         String(item.amount).includes(query)
       );
     });
-  }, [expenses, categoryFilter, dateFilter, searchQuery]);
+  }, [expenses, categoryFilter, statusFilter, dateFilter, searchQuery]);
 
   const filteredTotal = useMemo(
     () =>
@@ -558,7 +614,10 @@ export function ExpenseTable({
   );
 
   const hasActiveFilter =
-    categoryFilter !== "all" || dateFilter !== "" || searchQuery.trim() !== "";
+    categoryFilter !== "all" ||
+    statusFilter !== "all" ||
+    dateFilter !== "" ||
+    searchQuery.trim() !== "";
 
   const parsedBulk = useMemo(
     () => parsePastedSheetExpenses(bulkText, defaultDate),
@@ -793,8 +852,44 @@ export function ExpenseTable({
             </button>
           )}
 
-          {/* Filter by date & search expenses */}
+          {/* Filter by category, status, date & search expenses */}
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <select
+              aria-label="Filter expenses by category"
+              value={categoryFilter}
+              onChange={(e) =>
+                setCategoryFilter(e.target.value as ExpenseCategoryFilter)
+              }
+              className="glass-input rounded-lg px-2.5 py-1 text-xs font-medium"
+            >
+              <option value="all">
+                All Categories ({categoryStats.allCount})
+              </option>
+              <option value="petrol">
+                Petrol ({categoryStats.petrolCount})
+              </option>
+              <option value="home">Home ({categoryStats.homeCount})</option>
+              <option value="rapido">
+                Rapido ({categoryStats.rapidoCount})
+              </option>
+              <option value="emi">EMI ({categoryStats.emiCount})</option>
+              <option value="other">Other ({categoryStats.otherCount})</option>
+            </select>
+
+            <select
+              aria-label="Filter expenses by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="glass-input rounded-lg px-2.5 py-1 text-xs font-medium"
+            >
+              <option value="all">All Status ({expenses.length})</option>
+              {statusOptions.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label} ({option.count})
+                </option>
+              ))}
+            </select>
+
             <div className="relative flex items-center">
               <input
                 type="date"
@@ -878,20 +973,25 @@ export function ExpenseTable({
               ? `No matching expenses on ${formatShortDateLabel(dateFilter)}.`
               : searchQuery.trim()
                 ? `No matching expenses for "${searchQuery.trim()}".`
-                : `No ${
-                    categoryFilter === "petrol"
-                      ? "Petrol"
-                      : categoryFilter === "home"
-                        ? "Home"
-                        : categoryFilter === "emi"
-                          ? "EMI"
-                          : "Rapido"
-                  } expenses in this month.`}
+                : activeStatusLabel
+                  ? `No ${activeStatusLabel} expenses match the selected filters.`
+                  : `No ${
+                      categoryFilter === "petrol"
+                        ? "Petrol"
+                        : categoryFilter === "home"
+                          ? "Home"
+                          : categoryFilter === "emi"
+                            ? "EMI"
+                            : categoryFilter === "other"
+                              ? "Other"
+                              : "Rapido"
+                    } expenses in this month.`}
           </span>
           <button
             type="button"
             onClick={() => {
               setCategoryFilter("all");
+              setStatusFilter("all");
               setDateFilter("");
               setSearchQuery("");
             }}
